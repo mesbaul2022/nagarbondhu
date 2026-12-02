@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Navbar Fragment</title>
+</head>
+<body>
+
+<nav th:fragment="navbar" class="navbar navbar-expand-lg navbar-dark shadow-sm"
+     style="background: linear-gradient(135deg, #0b2545 0%, #134e5e 100%);">
+    <div class="container">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" th:href="@{/}">
+            <span class="badge rounded-pill text-bg-light text-primary px-2 py-1" style="color: #0b2545 !important;">NB</span>
+            <span>NagarBondhu</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNavbar">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/}">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/track}">Track Complaint</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('BUYER')">
+                    <a class="nav-link fw-semibold text-info" th:href="@{/resident/dashboard}">My Complaints</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('SELLER')">
+                    <a class="nav-link fw-semibold text-warning" th:href="@{/maintenance/dashboard}">Assigned Work</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasRole('ADMIN')">
+                    <a class="nav-link fw-semibold text-info" th:href="@{/admin/dashboard}">Admin Panel</a>
+                </li>
+            </ul>
+
+            <div class="d-flex align-items-center gap-2">
+                <div sec:authorize="isAnonymous()" class="d-flex align-items-center gap-2">
+                    <a th:href="@{/login}" class="btn btn-outline-light btn-sm px-3">Login</a>
+                    <a th:href="@{/register}" class="btn btn-info btn-sm text-dark fw-semibold px-3">Register</a>
+                </div>
+
+                <div sec:authorize="isAuthenticated()" class="d-flex align-items-center gap-2">
+                    <span class="text-white-50 small d-none d-md-inline me-1" sec:authentication="name">user@nagarbondhu.gov.bd</span>
+                    <a th:href="@{/profile}" class="btn btn-outline-light btn-sm px-3">Profile</a>
+                    <form th:action="@{/logout}" method="post" class="d-inline m-0">
+                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" class="btn btn-light btn-sm fw-semibold px-3" style="color: #0b2545;">Logout</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div th:fragment="alerts" class="container mt-3">
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show shadow-sm border-0" role="alert">
+        <strong>Success:</strong> <span th:text="${success}">Operation completed successfully.</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm border-0" role="alert">
+        <strong>Error:</strong> <span th:text="${error}">Something went wrong.</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+</div>
+
+</body>
+</html>
