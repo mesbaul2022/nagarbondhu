@@ -41,4 +41,8 @@ public class ComplaintResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime resolvedAt;
+
+    // --- Phase 5 Extensions ---
+    private Long notificationCount;
+    private String lastNotificationMessage;
 }

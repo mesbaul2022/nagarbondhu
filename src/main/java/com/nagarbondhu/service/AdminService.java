@@ -16,6 +16,7 @@ import com.nagarbondhu.entity.enums.ComplaintPriority;
 import com.nagarbondhu.entity.enums.ComplaintStatus;
 import com.nagarbondhu.exception.InvalidOperationException;
 import com.nagarbondhu.exception.ResourceNotFoundException;
+import com.nagarbondhu.pattern.adapter.NotificationDispatcher;
 import com.nagarbondhu.repository.ComplaintHistoryRepository;
 import com.nagarbondhu.repository.ComplaintRepository;
 import com.nagarbondhu.repository.MaintenanceTeamRepository;
@@ -51,6 +52,7 @@ public class AdminService {
     private final MaintenanceTeamRepository maintenanceTeamRepository;
     private final UserRepository userRepository;
     private final ComplaintServiceImpl complaintService;
+    private final NotificationDispatcher notificationDispatcher;
 
     @Transactional(readOnly = true)
     public List<ComplaintResponse> getComplaints(
@@ -68,7 +70,7 @@ public class AdminService {
     @Transactional
     public ComplaintResponse assignTeam(Long complaintId, AssignTeamRequest request, String adminEmail) {
         Complaint complaint = findComplaintById(complaintId);
-        MaintenanceTeam team = maintenanceTeamRepository.findById(request.getTeamId())
+        MaintenanceTeam team = maintenanceTeamRepository.findWithMembersById(request.getTeamId())
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceTeam", "id", request.getTeamId()));
 
         if (!team.isActive()) {
@@ -85,6 +87,21 @@ public class AdminService {
                 : "Assigned to maintenance team: " + team.getTeamName();
 
         recordHistory(savedComplaint, admin, savedComplaint.getStatus(), savedComplaint.getStatus(), remarks);
+
+        if (team.getMembers() != null) {
+            String staffMessage = "Complaint " + savedComplaint.getTrackingNo()
+                    + " (" + savedComplaint.getTitle() + ") has been assigned to your team '"
+                    + team.getTeamName() + "'.";
+            for (User member : team.getMembers()) {
+                notificationDispatcher.dispatch(member, savedComplaint, staffMessage);
+            }
+        }
+        notificationDispatcher.dispatch(
+                savedComplaint.getReporter(),
+                savedComplaint,
+                "Your complaint " + savedComplaint.getTrackingNo()
+                        + " has been assigned to maintenance team '" + team.getTeamName() + "'."
+        );
 
         log.info("Admin {} assigned complaint {} to team '{}'",
                 admin.getEmail(), savedComplaint.getTrackingNo(), team.getTeamName());

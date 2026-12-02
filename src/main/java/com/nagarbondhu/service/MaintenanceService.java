@@ -12,6 +12,7 @@ import com.nagarbondhu.entity.enums.ImageType;
 import com.nagarbondhu.exception.InvalidOperationException;
 import com.nagarbondhu.exception.ResourceNotFoundException;
 import com.nagarbondhu.exception.UnauthorizedAccessException;
+import com.nagarbondhu.pattern.adapter.NotificationDispatcher;
 import com.nagarbondhu.repository.ComplaintHistoryRepository;
 import com.nagarbondhu.repository.ComplaintRepository;
 import com.nagarbondhu.repository.MaintenanceTeamRepository;
@@ -37,6 +38,7 @@ public class MaintenanceService {
     private final MaintenanceTeamRepository maintenanceTeamRepository;
     private final UserRepository userRepository;
     private final ComplaintServiceImpl complaintService;
+    private final NotificationDispatcher notificationDispatcher;
 
     @Transactional(readOnly = true)
     public List<ComplaintResponse> getAssignedComplaints(String sellerEmail) {
@@ -89,6 +91,13 @@ public class MaintenanceService {
         if (savedComplaint.getHistory() != null) {
             savedComplaint.getHistory().add(effectiveHistory);
         }
+
+        notificationDispatcher.dispatch(
+                savedComplaint.getReporter(),
+                savedComplaint,
+                "Complaint " + savedComplaint.getTrackingNo()
+                        + " status updated from " + oldStatus + " to " + newStatus + "."
+        );
 
         log.info("Maintenance user {} updated complaint {} status from {} to {}",
                 seller.getEmail(), savedComplaint.getTrackingNo(), oldStatus, newStatus);
