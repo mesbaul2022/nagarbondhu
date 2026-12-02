@@ -12,6 +12,7 @@ import com.nagarbondhu.entity.ComplaintHistory;
 import com.nagarbondhu.entity.ComplaintImage;
 import com.nagarbondhu.entity.Feedback;
 import com.nagarbondhu.entity.MaintenanceTeam;
+import com.nagarbondhu.entity.Notification;
 import com.nagarbondhu.entity.User;
 import com.nagarbondhu.entity.enums.ComplaintStatus;
 import com.nagarbondhu.entity.enums.ImageType;
@@ -24,6 +25,7 @@ import com.nagarbondhu.pattern.proxy.ComplaintOperations;
 import com.nagarbondhu.repository.ComplaintHistoryRepository;
 import com.nagarbondhu.repository.ComplaintImageRepository;
 import com.nagarbondhu.repository.ComplaintRepository;
+import com.nagarbondhu.repository.NotificationRepository;
 import com.nagarbondhu.repository.FeedbackRepository;
 import com.nagarbondhu.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -74,6 +76,7 @@ public class ComplaintServiceImpl implements ComplaintOperations {
     private final ComplaintImageRepository complaintImageRepository;
     private final FeedbackRepository feedbackRepository;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
     private final ComplaintFactory complaintFactory;
 
     @Value("${app.upload-dir:./uploads}")
@@ -244,6 +247,15 @@ public class ComplaintServiceImpl implements ComplaintOperations {
                 : null;
         User reporter = complaint.getReporter();
         MaintenanceTeam team = complaint.getAssignedTeam();
+        long notificationCount = 0L;
+        String lastNotificationMessage = null;
+        if (complaint.getId() != null) {
+            notificationCount = notificationRepository.countByComplaintId(complaint.getId());
+            lastNotificationMessage = notificationRepository
+                    .findTopByComplaintIdOrderByCreatedAtDescIdDesc(complaint.getId())
+                    .map(Notification::getMessage)
+                    .orElse(null);
+        }
         List<ComplaintHistory> historyEntries = resolveHistory(complaint);
 
         Integer feedbackRating = null;
@@ -282,6 +294,8 @@ public class ComplaintServiceImpl implements ComplaintOperations {
                 .createdAt(complaint.getCreatedAt())
                 .updatedAt(complaint.getUpdatedAt())
                 .resolvedAt(complaint.getResolvedAt())
+                .notificationCount(notificationCount)
+                .lastNotificationMessage(lastNotificationMessage)
                 .feedbackRating(feedbackRating)
                 .reopened(reopened)
                 .build();
