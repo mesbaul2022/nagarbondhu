@@ -1,6 +1,7 @@
 package com.nagarbondhu.pattern.proxy;
 
 import com.nagarbondhu.dto.request.CreateComplaintRequest;
+import com.nagarbondhu.dto.request.ReopenRequest;
 import com.nagarbondhu.dto.request.UpdateComplaintRequest;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.dto.response.TrackingResponse;
@@ -38,6 +39,9 @@ import java.util.List;
  *       {@link InvalidOperationException} / HTTP 409 otherwise).</li>
  *   <li><strong>Evidence Upload ({@link #uploadEvidenceImage}):</strong> Allowed only for the
  *       complaint reporter or an {@code ADMIN} (HTTP 403 otherwise).</li>
+ *   <li><strong>Reopen ({@link #reopenComplaint}):</strong> Allowed only for the complaint reporter
+ *       or an {@code ADMIN} (HTTP 403 otherwise), and only when the complaint status is
+ *       {@link ComplaintStatus#RESOLVED} (HTTP 409 otherwise).</li>
  * </ul>
  */
 @Component("complaintAccessProxy")
@@ -129,6 +133,23 @@ public class ComplaintAccessProxy implements ComplaintOperations {
         }
 
         return target.uploadEvidenceImage(id, file, userEmail);
+    }
+
+    @Override
+    @Transactional
+    public ComplaintResponse reopenComplaint(Long id, ReopenRequest request, String userEmail) {
+        Complaint complaint = findComplaint(id);
+        User actor = findActor(userEmail);
+
+        if (!isReporter(complaint, actor) && !isAdmin(actor)) {
+            throw new UnauthorizedAccessException("You are not authorized to reopen this complaint");
+        }
+        if (complaint.getStatus() != ComplaintStatus.RESOLVED) {
+            throw new InvalidOperationException(
+                    "Only RESOLVED complaints can be reopened (current status: " + complaint.getStatus() + ")");
+        }
+
+        return target.reopenComplaint(id, request, userEmail);
     }
 
     @Override

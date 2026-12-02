@@ -43,6 +43,8 @@ public class ComplaintResponse {
     private LocalDateTime resolvedAt;
 
     // --- Phase 5 Extensions ---
+    private Integer feedbackRating;
+    private Boolean reopened;
     private Long notificationCount;
     private String lastNotificationMessage;
 }

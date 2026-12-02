@@ -1,6 +1,7 @@
 package com.nagarbondhu.pattern.proxy;
 
 import com.nagarbondhu.dto.request.CreateComplaintRequest;
+import com.nagarbondhu.dto.request.ReopenRequest;
 import com.nagarbondhu.dto.request.UpdateComplaintRequest;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.dto.response.TrackingResponse;
@@ -29,6 +30,8 @@ public interface ComplaintOperations {
     void deleteComplaint(Long id, String userEmail);
 
     ComplaintResponse uploadEvidenceImage(Long id, MultipartFile file, String userEmail);
+
+    ComplaintResponse reopenComplaint(Long id, ReopenRequest request, String userEmail);
 
     TrackingResponse trackByTrackingNo(String trackingNo);
 }
