@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Staff Dashboard — NagarBondhu</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .civic-header {
+            background: linear-gradient(135deg, #0b2545 0%, #134e5e 100%);
+        }
+        .photo-thumb {
+            width: 84px;
+            height: 64px;
+            object-fit: cover;
+            border-radius: 0.5rem;
+            border: 1px solid #dee2e6;
+        }
+    </style>
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+<div th:replace="~{fragments/navbar :: alerts}"></div>
+
+<section class="civic-header text-white py-4 shadow-sm">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h1 class="h3 fw-bold mb-1">Maintenance Field Work Queue</h1>
+                <p class="text-white-50 small mb-0">
+                    Inspect assigned complaints, start field operations, upload completion proof, and close resolved jobs.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge bg-light text-dark px-3 py-2" th:text="${'Assigned: ' + totalAssigned}">Assigned: 0</span>
+                <span class="badge text-bg-warning text-dark px-3 py-2" th:text="${'Action Needed: ' + actionablePendingCount}">Action Needed: 0</span>
+                <span class="badge text-bg-primary px-3 py-2" th:text="${'In Progress: ' + inProgressCount}">In Progress: 0</span>
+                <span class="badge text-bg-success px-3 py-2" th:text="${'Resolved: ' + resolvedCount}">Resolved: 0</span>
+                <span th:if="${unreadCount > 0}" class="badge text-bg-danger px-3 py-2" th:text="${'Alerts: ' + unreadCount}">Alerts: 0</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<main class="container py-4 flex-grow-1">
+
+    <div th:if="${notifications != null and !notifications.isEmpty()}" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-white border-0 pt-3 px-4 pb-1 d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0" style="color: #0b2545;">Recent Dispatch Alerts</h6>
+            <span class="badge rounded-pill text-bg-light border text-muted" th:text="${unreadCount + ' Unread'}">0 Unread</span>
+        </div>
+        <div class="card-body px-4 py-2">
+            <div class="list-group list-group-flush">
+                <div th:each="n, iter : ${notifications}" th:if="${iter.index < 3}"
+                     class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2 small">
+                    <span th:text="${n.message}">Notification message</span>
+                    <span class="text-muted text-nowrap"
+                          th:text="${n.createdAt != null ? #temporals.format(n.createdAt, 'dd MMM HH:mm') : ''}">Time</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${assignedComplaints == null or assignedComplaints.isEmpty()}"
+         class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+        <h5 class="fw-bold mb-2" style="color: #0b2545;">No Assigned Complaints</h5>
+        <p class="mb-0 small">Your maintenance team currently has no assigned civic complaints.</p>
+    </div>
+
+    <div class="row g-4" th:if="${assignedComplaints != null and !assignedComplaints.isEmpty()}">
+        <div class="col-12" th:each="c : ${assignedComplaints}">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <div class="row g-4 align-items-start">
+
+                        <!-- Complaint Details + Evidence Photos -->
+                        <div class="col-lg-7">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <a th:href="@{/track/{tn}(tn=${c.trackingNo})}"
+                                   class="fw-bold text-decoration-none fs-5"
+                                   style="color: #0b2545;"
+                                   th:text="${c.trackingNo}">NB-2026-00001</a>
+
+                                <span class="badge"
+                                      th:classappend="${c.status.name() == 'RESOLVED'} ? 'text-bg-success' :
+                                                      (${c.status.name() == 'IN_PROGRESS'} ? 'text-bg-primary' :
+                                                      (${c.status.name() == 'REOPENED'} ? 'text-bg-danger' : 'text-bg-warning text-dark'))"
+                                      th:text="${c.status}">PENDING</span>
+
+                                <span class="badge"
+                                      th:classappend="${c.priority.name() == 'CRITICAL'} ? 'text-bg-danger' :
+                                                      (${c.priority.name() == 'HIGH'} ? 'text-bg-warning text-dark' :
+                                                      (${c.priority.name() == 'MEDIUM'} ? 'text-bg-info text-dark' : 'text-bg-secondary'))"
+                                      th:text="${'Priority: ' + c.priority}">MEDIUM</span>
+
+                                <span class="badge text-bg-light border text-dark"
+                                      th:text="${c.categoryDisplayName ?: c.category}">Category</span>
+                            </div>
+
+                            <h5 class="fw-bold mb-1" th:text="${c.title}">Complaint Title</h5>
+                            <p class="text-muted small mb-2" th:text="${c.description}">Description</p>
+
+                            <div class="small text-secondary mb-3">
+                                <div>
+                                    <strong>Location:</strong>
+                                    <span th:text="${c.location}">Location</span>
+                                    <span th:if="${c.wardNo != null}" th:text="${' — ' + c.wardNo}"></span>
+                                </div>
+                                <div>
+                                    <strong>Assigned Team:</strong>
+                                    <span th:text="${c.assignedTeamName ?: 'Team'}">Team</span>
+                                    <span th:if="${c.slaHours != null}" th:text="${' • SLA: ' + c.slaHours + 'h'}"></span>
+                                </div>
+                                <div th:if="${c.reporterName != null}">
+                                    <strong>Reporter:</strong>
+                                    <span th:text="${c.reporterName}">Resident</span>
+                                </div>
+                            </div>
+
+                            <!-- Photo Thumbnails -->
+                            <div th:if="${c.images != null and !c.images.isEmpty()}" class="d-flex flex-wrap gap-3">
+                                <div th:each="img : ${c.images}" class="text-center">
+                                    <a th:href="@{${img.imageUrl}}" target="_blank" rel="noopener noreferrer">
+                                        <img th:src="@{${img.imageUrl}}"
+                                             th:alt="${img.imageType.name() + ' photo'}"
+                                             class="photo-thumb shadow-sm"/>
+                                    </a>
+                                    <div class="small text-muted mt-1" style="font-size: 0.72rem;"
+                                         th:text="${img.imageType.name()}">EVIDENCE</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Forms -->
+                        <div class="col-lg-5">
+                            <!-- Case 1: PENDING or REOPENED -> Start Work (IN_PROGRESS) -->
+                            <div th:if="${c.status.name() == 'PENDING' or c.status.name() == 'REOPENED'}"
+                                 class="bg-light p-3 rounded-3 border">
+                                <h6 class="fw-bold mb-2" style="color: #0b2545;">Start Maintenance Work</h6>
+                                <form th:action="@{/maintenance/complaints/{id}/status(id=${c.id})}" method="post">
+                                    <input type="hidden" name="status" value="IN_PROGRESS"/>
+                                    <div class="mb-2">
+                                        <label th:for="${'startRemarks-' + c.id}" class="form-label small fw-semibold mb-1">Field Remarks (Optional)</label>
+                                        <input type="text" th:id="${'startRemarks-' + c.id}" name="remarks"
+                                               class="form-control form-control-sm" maxlength="500"
+                                               placeholder="e.g., Crew arrived on site and inspecting drain">
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm fw-semibold w-100">
+                                        Start Work (IN_PROGRESS)
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Case 2: IN_PROGRESS -> Mark Resolved (RESOLVED + remarks + completion photo) -->
+                            <div th:if="${c.status.name() == 'IN_PROGRESS'}"
+                                 class="bg-light p-3 rounded-3 border">
+                                <h6 class="fw-bold mb-2 text-success">Complete &amp; Mark Resolved</h6>
+                                <form th:action="@{/maintenance/complaints/{id}/status(id=${c.id})}"
+                                      method="post"
+                                      enctype="multipart/form-data">
+                                    <input type="hidden" name="status" value="RESOLVED"/>
+                                    <div class="mb-2">
+                                        <label th:for="${'resolveRemarks-' + c.id}" class="form-label small fw-semibold mb-1">Completion Remarks</label>
+                                        <textarea th:id="${'resolveRemarks-' + c.id}" name="remarks" rows="2"
+                                                  class="form-control form-control-sm" maxlength="500"
+                                                  placeholder="Describe the repair completed..."></textarea>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label th:for="${'completionPhoto-' + c.id}" class="form-label small fw-semibold mb-1">Completion Proof Photo (Optional)</label>
+                                        <input type="file" th:id="${'completionPhoto-' + c.id}" name="completionImage"
+                                               class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+                                        <div class="form-text">JPG, JPEG, PNG, WEBP up to 5MB.</div>
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm fw-semibold w-100">
+                                        Mark Resolved (RESOLVED)
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Case 3: RESOLVED -->
+                            <div th:if="${c.status.name() == 'RESOLVED'}"
+                                 class="bg-success-subtle border border-success-subtle p-3 rounded-3">
+                                <h6 class="fw-bold text-success mb-1">Work Completed</h6>
+                                <p class="small text-muted mb-0">
+                                    Resolved on
+                                    <span class="fw-semibold"
+                                          th:text="${c.resolvedAt != null ? #temporals.format(c.resolvedAt, 'dd MMM yyyy, HH:mm') : 'N/A'}">Date</span>.
+                                </p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<footer class="bg-white border-top py-3 mt-auto text-center text-muted">
+    <div class="container">
+        <small>&copy; 2026 NagarBondhu. Smart Waterlogging &amp; Municipal Maintenance Management.</small>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
