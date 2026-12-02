@@ -160,21 +160,27 @@ public class ComplaintServiceImpl implements ComplaintOperations {
     @Transactional
     public ComplaintResponse uploadEvidenceImage(Long id, MultipartFile file, String userEmail) {
         Complaint complaint = findComplaintById(id);
+        ComplaintImage savedImage = attachImage(complaint, file, ImageType.EVIDENCE);
+
+        log.info("Uploaded evidence image {} for complaint {}", savedImage.getImageUrl(), complaint.getTrackingNo());
+        return toResponse(complaint);
+    }
+
+    @Transactional
+    public ComplaintImage attachImage(Complaint complaint, MultipartFile file, ImageType imageType) {
         String storedFilename = storeValidatedImage(file);
 
         ComplaintImage image = ComplaintImage.builder()
                 .complaint(complaint)
                 .imageUrl("/uploads/" + storedFilename)
-                .imageType(ImageType.EVIDENCE)
+                .imageType(imageType)
                 .build();
         ComplaintImage savedImage = complaintImageRepository.save(image);
         ComplaintImage effectiveImage = savedImage != null ? savedImage : image;
         if (complaint.getImages() != null) {
             complaint.getImages().add(effectiveImage);
         }
-
-        log.info("Uploaded evidence image {} for complaint {}", storedFilename, complaint.getTrackingNo());
-        return toResponse(complaint);
+        return effectiveImage;
     }
 
     @Override
