@@ -1,6 +1,7 @@
 package com.nagarbondhu.controller;
 
 import com.nagarbondhu.dto.request.CreateComplaintRequest;
+import com.nagarbondhu.dto.request.ReopenRequest;
 import com.nagarbondhu.dto.request.UpdateComplaintRequest;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.dto.response.TrackingResponse;
@@ -88,6 +89,15 @@ public class ComplaintController {
             Authentication authentication) {
         ComplaintResponse response = complaintOperations.uploadEvidenceImage(id, file, authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/{id}/reopen")
+    @PreAuthorize("hasRole('BUYER')")
+    public ResponseEntity<ComplaintResponse> reopenComplaint(
+            @PathVariable Long id,
+            @Valid @RequestBody ReopenRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(complaintOperations.reopenComplaint(id, request, authentication.getName()));
     }
 
     @GetMapping("/track/{trackingNo}")

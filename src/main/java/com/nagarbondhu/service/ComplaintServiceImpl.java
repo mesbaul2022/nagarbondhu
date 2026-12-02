@@ -1,6 +1,7 @@
 package com.nagarbondhu.service;
 
 import com.nagarbondhu.dto.request.CreateComplaintRequest;
+import com.nagarbondhu.dto.request.ReopenRequest;
 import com.nagarbondhu.dto.request.UpdateComplaintRequest;
 import com.nagarbondhu.dto.response.ComplaintHistoryResponse;
 import com.nagarbondhu.dto.response.ComplaintImageResponse;
@@ -9,10 +10,12 @@ import com.nagarbondhu.dto.response.TrackingResponse;
 import com.nagarbondhu.entity.Complaint;
 import com.nagarbondhu.entity.ComplaintHistory;
 import com.nagarbondhu.entity.ComplaintImage;
+import com.nagarbondhu.entity.Feedback;
 import com.nagarbondhu.entity.MaintenanceTeam;
 import com.nagarbondhu.entity.User;
 import com.nagarbondhu.entity.enums.ComplaintStatus;
 import com.nagarbondhu.entity.enums.ImageType;
+import com.nagarbondhu.exception.InvalidOperationException;
 import com.nagarbondhu.exception.ResourceNotFoundException;
 import com.nagarbondhu.pattern.factory.ComplaintFactory;
 import com.nagarbondhu.pattern.flyweight.CategoryMetadata;
@@ -21,6 +24,7 @@ import com.nagarbondhu.pattern.proxy.ComplaintOperations;
 import com.nagarbondhu.repository.ComplaintHistoryRepository;
 import com.nagarbondhu.repository.ComplaintImageRepository;
 import com.nagarbondhu.repository.ComplaintRepository;
+import com.nagarbondhu.repository.FeedbackRepository;
 import com.nagarbondhu.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,6 +72,7 @@ public class ComplaintServiceImpl implements ComplaintOperations {
     private final ComplaintRepository complaintRepository;
     private final ComplaintHistoryRepository complaintHistoryRepository;
     private final ComplaintImageRepository complaintImageRepository;
+    private final FeedbackRepository feedbackRepository;
     private final UserRepository userRepository;
     private final ComplaintFactory complaintFactory;
 
@@ -184,6 +189,43 @@ public class ComplaintServiceImpl implements ComplaintOperations {
     }
 
     @Override
+    @Transactional
+    public ComplaintResponse reopenComplaint(Long id, ReopenRequest request, String userEmail) {
+        Complaint complaint = findComplaintById(id);
+        User actor = findUserByEmail(userEmail);
+
+        if (complaint.getStatus() != ComplaintStatus.RESOLVED) {
+            throw new InvalidOperationException(
+                    "Only RESOLVED complaints can be reopened (current status: " + complaint.getStatus() + ")");
+        }
+
+        ComplaintStatus oldStatus = complaint.getStatus();
+        complaint.setStatus(ComplaintStatus.REOPENED);
+        complaint.setResolvedAt(null);
+        Complaint savedComplaint = complaintRepository.save(complaint);
+
+        String reason = (request != null && request.getReason() != null && !request.getReason().isBlank())
+                ? request.getReason().trim()
+                : "Complaint reopened by resident";
+
+        ComplaintHistory reopenHistory = ComplaintHistory.builder()
+                .complaint(savedComplaint)
+                .updatedBy(actor)
+                .oldStatus(oldStatus)
+                .newStatus(ComplaintStatus.REOPENED)
+                .remarks(reason)
+                .build();
+        ComplaintHistory savedHistory = complaintHistoryRepository.save(reopenHistory);
+        ComplaintHistory effectiveHistory = savedHistory != null ? savedHistory : reopenHistory;
+        if (savedComplaint.getHistory() != null) {
+            savedComplaint.getHistory().add(effectiveHistory);
+        }
+
+        log.info("Reopened complaint {} by {}", savedComplaint.getTrackingNo(), actor.getEmail());
+        return toResponse(savedComplaint);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public TrackingResponse trackByTrackingNo(String trackingNo) {
         if (trackingNo == null || trackingNo.isBlank()) {
@@ -202,6 +244,18 @@ public class ComplaintServiceImpl implements ComplaintOperations {
                 : null;
         User reporter = complaint.getReporter();
         MaintenanceTeam team = complaint.getAssignedTeam();
+        List<ComplaintHistory> historyEntries = resolveHistory(complaint);
+
+        Integer feedbackRating = null;
+        if (feedbackRepository != null && complaint.getId() != null) {
+            var feedbackOpt = feedbackRepository.findByComplaintId(complaint.getId());
+            if (feedbackOpt != null && feedbackOpt.isPresent()) {
+                feedbackRating = feedbackOpt.get().getRating();
+            }
+        }
+        boolean reopened = complaint.getStatus() == ComplaintStatus.REOPENED
+                || historyEntries.stream()
+                .anyMatch(entry -> entry != null && entry.getNewStatus() == ComplaintStatus.REOPENED);
 
         return ComplaintResponse.builder()
                 .id(complaint.getId())
@@ -224,10 +278,12 @@ public class ComplaintServiceImpl implements ComplaintOperations {
                 .assignedTeamZone(team != null ? team.getZone() : null)
                 .assignedTeamPhone(team != null ? team.getContactPhone() : null)
                 .images(mapImages(resolveImages(complaint)))
-                .history(mapHistory(resolveHistory(complaint)))
+                .history(mapHistory(historyEntries))
                 .createdAt(complaint.getCreatedAt())
                 .updatedAt(complaint.getUpdatedAt())
                 .resolvedAt(complaint.getResolvedAt())
+                .feedbackRating(feedbackRating)
+                .reopened(reopened)
                 .build();
     }
 
