@@ -1,10 +1,14 @@
 package com.nagarbondhu.controller;
 
 import com.nagarbondhu.dto.request.RegisterRequest;
+import com.nagarbondhu.dto.request.UpdateProfileRequest;
+import com.nagarbondhu.dto.response.UserResponse;
 import com.nagarbondhu.service.AuthService;
+import com.nagarbondhu.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -12,6 +16,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequiredArgsConstructor
@@ -19,10 +24,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 public class AuthWebController {
 
     private final AuthService authService;
+    private final UserService userService;
 
     @GetMapping("/")
     public String index(Model model, Authentication authentication) {
-        if (authentication != null && authentication.isAuthenticated()) {
+        if (isAuthenticatedUser(authentication)) {
             model.addAttribute("authenticated", true);
             model.addAttribute("username", authentication.getName());
         } else {
@@ -46,12 +52,14 @@ public class AuthWebController {
     public String processRegister(
             @Valid @ModelAttribute("registerRequest") RegisterRequest request,
             BindingResult bindingResult,
-            Model model) {
+            Model model,
+            RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
             return "register";
         }
         try {
             authService.register(request);
+            redirectAttributes.addFlashAttribute("success", "Registration successful! Please sign in with your credentials.");
             return "redirect:/login?registered";
         } catch (Exception ex) {
             model.addAttribute("errorMessage", ex.getMessage());
@@ -61,11 +69,55 @@ public class AuthWebController {
 
     @GetMapping("/dashboard")
     public String dashboard(Authentication authentication, Model model) {
-        if (authentication == null) {
+        if (!isAuthenticatedUser(authentication)) {
             return "redirect:/login";
         }
         model.addAttribute("authenticated", true);
         model.addAttribute("username", authentication.getName());
         return "index";
+    }
+
+    @GetMapping("/profile")
+    public String profile(Authentication authentication, Model model) {
+        if (!isAuthenticatedUser(authentication)) {
+            return "redirect:/login";
+        }
+        UserResponse user = userService.getUserByEmail(authentication.getName());
+        UpdateProfileRequest updateRequest = UpdateProfileRequest.builder()
+                .name(user.getName())
+                .phone(user.getPhone())
+                .build();
+        model.addAttribute("user", user);
+        model.addAttribute("updateProfileRequest", updateRequest);
+        return "profile";
+    }
+
+    @PostMapping("/profile")
+    public String updateProfile(
+            Authentication authentication,
+            @Valid @ModelAttribute("updateProfileRequest") UpdateProfileRequest request,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        if (!isAuthenticatedUser(authentication)) {
+            return "redirect:/login";
+        }
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("user", userService.getUserByEmail(authentication.getName()));
+            return "profile";
+        }
+        try {
+            userService.updateProfile(authentication.getName(), request);
+            redirectAttributes.addFlashAttribute("success", "Your profile has been updated.");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/profile";
+    }
+
+    private boolean isAuthenticatedUser(Authentication authentication) {
+        return authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
     }
 }
