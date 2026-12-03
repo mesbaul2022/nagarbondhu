@@ -36,7 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -68,7 +68,7 @@ public class ResidentWebController {
     }
 
     @GetMapping("/resident/dashboard")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String residentDashboard(Authentication authentication, Model model) {
         populateDashboardModel(authentication.getName(), model);
         if (!model.containsAttribute("createComplaintRequest")) {
@@ -78,7 +78,7 @@ public class ResidentWebController {
     }
 
     @PostMapping("/resident/complaints")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String submitComplaint(
             @Valid @ModelAttribute("createComplaintRequest") CreateComplaintRequest request,
             BindingResult bindingResult,
@@ -121,7 +121,7 @@ public class ResidentWebController {
     }
 
     @PostMapping("/resident/complaints/{id}/edit")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String editComplaint(
             @PathVariable Long id,
             @Valid @ModelAttribute UpdateComplaintRequest request,
@@ -147,7 +147,7 @@ public class ResidentWebController {
     }
 
     @PostMapping("/resident/complaints/{id}/delete")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String deleteComplaint(
             @PathVariable Long id,
             Authentication authentication,
@@ -162,7 +162,7 @@ public class ResidentWebController {
     }
 
     @PostMapping("/resident/complaints/{id}/reopen")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String reopenComplaint(
             @PathVariable Long id,
             @Valid @ModelAttribute ReopenRequest request,
@@ -186,7 +186,7 @@ public class ResidentWebController {
     }
 
     @PostMapping("/resident/complaints/{id}/feedback")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String submitFeedback(
             @PathVariable Long id,
             @RequestParam(required = false) Integer rating,
@@ -217,7 +217,7 @@ public class ResidentWebController {
     }
 
     @PostMapping("/resident/notifications/{id}/read")
-    @PreAuthorize("hasAnyRole('BUYER', 'ADMIN')")
+    @PreAuthorize("hasRole('BUYER')")
     public String markNotificationRead(
             @PathVariable Long id,
             Authentication authentication,
@@ -278,21 +278,29 @@ public class ResidentWebController {
 
     private void populateDashboardModel(String userEmail, Model model) {
         List<ComplaintResponse> complaints = complaintAccessProxy.getMyComplaints(userEmail);
+        if (complaints == null) {
+            complaints = Collections.emptyList();
+        }
         NotificationListResponse notificationsResponse = notificationService.getUserNotifications(userEmail);
+        List<com.nagarbondhu.dto.response.NotificationResponse> notifications =
+                notificationsResponse != null && notificationsResponse.getNotifications() != null
+                        ? notificationsResponse.getNotifications()
+                        : Collections.emptyList();
+        long unreadCount = notificationsResponse != null ? notificationsResponse.getUnreadCount() : 0L;
 
         long pendingCount = complaints.stream().filter(c -> c.getStatus() == ComplaintStatus.PENDING).count();
         long inProgressCount = complaints.stream().filter(c -> c.getStatus() == ComplaintStatus.IN_PROGRESS).count();
         long resolvedCount = complaints.stream().filter(c -> c.getStatus() == ComplaintStatus.RESOLVED).count();
         long reopenedCount = complaints.stream().filter(c -> c.getStatus() == ComplaintStatus.REOPENED).count();
 
-        Map<ComplaintCategory, CategoryMetadata> categoryMetadataMap = new EnumMap<>(ComplaintCategory.class);
+        Map<String, CategoryMetadata> categoryMetadataMap = new LinkedHashMap<>();
         for (ComplaintCategory category : ComplaintCategory.values()) {
-            categoryMetadataMap.put(category, CategoryMetadataFlyweightFactory.getMetadata(category));
+            categoryMetadataMap.put(category.name(), CategoryMetadataFlyweightFactory.getMetadata(category));
         }
 
         model.addAttribute("complaints", complaints);
-        model.addAttribute("notifications", notificationsResponse.getNotifications());
-        model.addAttribute("unreadCount", notificationsResponse.getUnreadCount());
+        model.addAttribute("notifications", notifications);
+        model.addAttribute("unreadCount", unreadCount);
         model.addAttribute("categories", ComplaintCategory.values());
         model.addAttribute("priorities", ComplaintPriority.values());
         model.addAttribute("categoryMetadataMap", categoryMetadataMap);

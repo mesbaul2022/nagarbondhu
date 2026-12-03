@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,9 +66,9 @@ public class AdminWebController {
                 .filter(user -> user.getRoles() != null && user.getRoles().contains("SELLER"))
                 .toList();
 
-        Map<ComplaintCategory, CategoryMetadata> categoryMetadataMap = new EnumMap<>(ComplaintCategory.class);
+        Map<String, CategoryMetadata> categoryMetadataMap = new LinkedHashMap<>();
         for (ComplaintCategory cat : ComplaintCategory.values()) {
-            categoryMetadataMap.put(cat, CategoryMetadataFlyweightFactory.getMetadata(cat));
+            categoryMetadataMap.put(cat.name(), CategoryMetadataFlyweightFactory.getMetadata(cat));
         }
 
         model.addAttribute("dashboard", dashboard);
@@ -80,11 +80,12 @@ public class AdminWebController {
         model.addAttribute("statuses", ComplaintStatus.values());
         model.addAttribute("priorities", ComplaintPriority.values());
         model.addAttribute("categoryMetadataMap", categoryMetadataMap);
+        String resolvedTab = Set.of("complaints", "users", "teams").contains(tab) ? tab : "complaints";
         model.addAttribute("selectedStatus", status);
         model.addAttribute("selectedCategory", category);
         model.addAttribute("selectedPriority", priority);
         model.addAttribute("selectedWardNo", wardNo);
-        model.addAttribute("activeTab", tab);
+        model.addAttribute("activeTab", resolvedTab);
 
         return "admin/dashboard";
     }
@@ -240,6 +241,22 @@ public class AdminWebController {
             redirectAttributes.addFlashAttribute(
                     "success",
                     "Member added to '" + updated.getTeamName() + "'.");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/dashboard?tab=teams";
+    }
+
+    @PostMapping("/teams/{teamId}/members/{userId}/remove")
+    public String removeTeamMember(
+            @PathVariable Long teamId,
+            @PathVariable Long userId,
+            RedirectAttributes redirectAttributes) {
+        try {
+            MaintenanceTeamResponse updated = maintenanceTeamService.removeMember(teamId, userId);
+            redirectAttributes.addFlashAttribute(
+                    "success",
+                    "Member removed from '" + updated.getTeamName() + "'.");
         } catch (Exception ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
         }

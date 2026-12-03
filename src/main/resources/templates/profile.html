@@ -35,8 +35,8 @@
                         <div class="d-flex flex-wrap gap-1">
                             <span th:each="role : ${user.roles}"
                                   class="badge rounded-pill px-3 py-2"
-                                  th:classappend="${role == 'ADMIN'} ? 'text-bg-primary' : (${role == 'SELLER'} ? 'text-bg-warning text-dark' : 'text-bg-success')"
-                                  th:text="${role == 'ADMIN'} ? 'ADMIN (Administrator)' : (${role == 'SELLER'} ? 'SELLER (Maintenance Staff)' : 'BUYER (Resident)')">
+                                  th:classappend="${role == 'ADMIN' ? 'text-bg-primary' : (role == 'SELLER' ? 'text-bg-warning text-dark' : 'text-bg-success')}"
+                                  th:text="${role == 'ADMIN' ? 'ADMIN (Administrator)' : (role == 'SELLER' ? 'SELLER (Maintenance Staff)' : 'BUYER (Resident)')}">
                                 BUYER
                             </span>
                         </div>

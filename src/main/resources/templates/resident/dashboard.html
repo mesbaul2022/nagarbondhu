@@ -85,7 +85,7 @@
                                     <option value="">Select category...</option>
                                     <option th:each="cat : ${categories}"
                                             th:value="${cat}"
-                                            th:text="${categoryMetadataMap[cat].displayName + ' (SLA: ' + categoryMetadataMap[cat].slaHours + 'h)'}">
+                                            th:text="${categoryMetadataMap.get(cat.name()).displayName + ' (SLA: ' + categoryMetadataMap.get(cat.name()).slaHours + 'h)'}">
                                         Category
                                     </option>
                                 </select>
@@ -154,7 +154,7 @@
                     <div class="d-flex flex-column gap-2" th:if="${notifications != null and !notifications.isEmpty()}">
                         <div th:each="notif : ${notifications}"
                              class="p-3 rounded-3 border"
-                             th:classappend="${!notif.read} ? 'bg-info-subtle border-info' : 'bg-white'">
+                             th:classappend="${!notif.read ? 'bg-info-subtle border-info' : 'bg-white'}">
                             <div class="d-flex justify-content-between align-items-start gap-2">
                                 <div class="small">
                                     <div class="mb-1">
@@ -223,27 +223,23 @@
                         <td>
                             <div class="fw-semibold text-dark" th:text="${c.title}">Title</div>
                             <small class="text-muted"
-                                   th:text="${c.location + (c.wardNo != null ? ' (' + c.wardNo + ')' : '')}">Location</small>
+                                   th:text="${c.location + (c.wardNo != null and !#strings.isEmpty(c.wardNo) ? ' (' + c.wardNo + ')' : '')}">Location</small>
                         </td>
                         <td>
                             <span class="badge text-white"
-                                  th:style="${c.badgeColor != null} ? 'background-color: ' + ${c.badgeColor} : 'background-color: #6c757d'"
+                                  th:style="${c.badgeColor != null ? 'background-color: ' + c.badgeColor : 'background-color: #6c757d'}"
                                   th:text="${c.categoryDisplayName != null ? c.categoryDisplayName : c.category}">Category</span>
                             <div class="small text-muted" th:if="${c.slaHours != null}"
                                  th:text="${'SLA: ' + c.slaHours + 'h'}"></div>
                         </td>
                         <td>
                             <span class="badge"
-                                  th:classappend="${c.priority != null and c.priority.name() == 'CRITICAL'} ? 'text-bg-danger' :
-                                                   (${c.priority != null and c.priority.name() == 'HIGH'} ? 'text-bg-warning text-dark' :
-                                                   (${c.priority != null and c.priority.name() == 'MEDIUM'} ? 'text-bg-info text-dark' : 'text-bg-secondary'))"
+                                  th:classappend="${c.priority != null and c.priority.name() == 'CRITICAL' ? 'text-bg-danger' : (c.priority != null and c.priority.name() == 'HIGH' ? 'text-bg-warning text-dark' : (c.priority != null and c.priority.name() == 'MEDIUM' ? 'text-bg-info text-dark' : 'text-bg-secondary'))}"
                                   th:text="${c.priority}">MEDIUM</span>
                         </td>
                         <td>
                             <span class="badge"
-                                  th:classappend="${c.status.name() == 'RESOLVED'} ? 'text-bg-success' :
-                                                   (${c.status.name() == 'IN_PROGRESS'} ? 'text-bg-primary' :
-                                                   (${c.status.name() == 'REOPENED'} ? 'text-bg-danger' : 'text-bg-warning text-dark'))"
+                                  th:classappend="${c.status != null and c.status.name() == 'RESOLVED' ? 'text-bg-success' : (c.status != null and c.status.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (c.status != null and c.status.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
                                   th:text="${c.status}">PENDING</span>
                         </td>
                         <td class="small">
@@ -260,7 +256,7 @@
                                 <a th:href="@{/track/{t}(t=${c.trackingNo})}"
                                    class="btn btn-sm btn-outline-secondary">Track</a>
 
-                                <button th:if="${c.status.name() == 'PENDING'}"
+                                <button th:if="${c.status != null and c.status.name() == 'PENDING'}"
                                         type="button"
                                         class="btn btn-sm btn-outline-primary"
                                         data-bs-toggle="modal"
@@ -268,7 +264,7 @@
                                     Edit
                                 </button>
 
-                                <button th:if="${c.status.name() == 'PENDING'}"
+                                <button th:if="${c.status != null and c.status.name() == 'PENDING'}"
                                         type="button"
                                         class="btn btn-sm btn-outline-danger"
                                         data-bs-toggle="modal"
@@ -276,7 +272,7 @@
                                     Cancel
                                 </button>
 
-                                <button th:if="${c.status.name() == 'RESOLVED' and c.feedbackRating == null}"
+                                <button th:if="${c.status != null and c.status.name() == 'RESOLVED' and c.feedbackRating == null}"
                                         type="button"
                                         class="btn btn-sm btn-warning text-dark fw-semibold"
                                         data-bs-toggle="modal"
@@ -284,7 +280,7 @@
                                     Rate
                                 </button>
 
-                                <button th:if="${c.status.name() == 'RESOLVED'}"
+                                <button th:if="${c.status != null and c.status.name() == 'RESOLVED'}"
                                         type="button"
                                         class="btn btn-sm btn-outline-danger"
                                         data-bs-toggle="modal"
@@ -305,7 +301,7 @@
     <th:block th:each="c : ${complaints}">
 
         <!-- Edit Modal (PENDING only) -->
-        <div th:if="${c.status.name() == 'PENDING'}"
+        <div th:if="${c.status != null and c.status.name() == 'PENDING'}"
              class="modal fade"
              th:id="${'editModal-' + c.id}"
              tabindex="-1"
@@ -330,7 +326,7 @@
                                         <option th:each="cat : ${categories}"
                                                 th:value="${cat}"
                                                 th:selected="${cat == c.category}"
-                                                th:text="${categoryMetadataMap[cat].displayName}">Category</option>
+                                                th:text="${categoryMetadataMap.get(cat.name()).displayName}">Category</option>
                                     </select>
                                 </div>
                                 <div class="col-md-6">
@@ -369,7 +365,7 @@
         </div>
 
         <!-- Cancel / Delete Modal (PENDING only) -->
-        <div th:if="${c.status.name() == 'PENDING'}"
+        <div th:if="${c.status != null and c.status.name() == 'PENDING'}"
              class="modal fade"
              th:id="${'deleteModal-' + c.id}"
              tabindex="-1"
@@ -398,7 +394,7 @@
         </div>
 
         <!-- Reopen Modal (RESOLVED only) -->
-        <div th:if="${c.status.name() == 'RESOLVED'}"
+        <div th:if="${c.status != null and c.status.name() == 'RESOLVED'}"
              class="modal fade"
              th:id="${'reopenModal-' + c.id}"
              tabindex="-1"
@@ -432,7 +428,7 @@
         </div>
 
         <!-- Star-Rating Feedback Modal (RESOLVED and not yet rated) -->
-        <div th:if="${c.status.name() == 'RESOLVED' and c.feedbackRating == null}"
+        <div th:if="${c.status != null and c.status.name() == 'RESOLVED' and c.feedbackRating == null}"
              class="modal fade"
              th:id="${'feedbackModal-' + c.id}"
              tabindex="-1"

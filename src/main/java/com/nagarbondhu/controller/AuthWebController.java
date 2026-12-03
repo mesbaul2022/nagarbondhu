@@ -68,13 +68,26 @@ public class AuthWebController {
     }
 
     @GetMapping("/dashboard")
-    public String dashboard(Authentication authentication, Model model) {
+    public String dashboard(Authentication authentication) {
         if (!isAuthenticatedUser(authentication)) {
             return "redirect:/login";
         }
-        model.addAttribute("authenticated", true);
-        model.addAttribute("username", authentication.getName());
-        return "index";
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdmin) {
+            return "redirect:/admin/dashboard";
+        }
+        boolean isSeller = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SELLER".equals(a.getAuthority()));
+        if (isSeller) {
+            return "redirect:/maintenance/dashboard";
+        }
+        boolean isBuyer = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_BUYER".equals(a.getAuthority()));
+        if (isBuyer) {
+            return "redirect:/resident/dashboard";
+        }
+        return "redirect:/";
     }
 
     @GetMapping("/profile")

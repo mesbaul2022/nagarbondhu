@@ -202,26 +202,26 @@
             <ul class="nav nav-tabs card-header-tabs" id="adminMgmtTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link fw-semibold"
-                            th:classappend="${activeTab == 'complaints'} ? ' active'"
+                            th:classappend="${activeTab == 'complaints' ? 'active' : ''}"
                             id="complaints-tab" data-bs-toggle="tab" data-bs-target="#complaintsTab"
                             type="button" role="tab">
-                        Complaints (<span th:text="${complaints.size()}">0</span>)
+                        Complaints (<span th:text="${complaints != null ? complaints.size() : 0}">0</span>)
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link fw-semibold"
-                            th:classappend="${activeTab == 'users'} ? ' active'"
+                            th:classappend="${activeTab == 'users' ? 'active' : ''}"
                             id="users-tab" data-bs-toggle="tab" data-bs-target="#usersTab"
                             type="button" role="tab">
-                        Users (<span th:text="${users.size()}">0</span>)
+                        Users (<span th:text="${users != null ? users.size() : 0}">0</span>)
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link fw-semibold"
-                            th:classappend="${activeTab == 'teams'} ? ' active'"
+                            th:classappend="${activeTab == 'teams' ? 'active' : ''}"
                             id="teams-tab" data-bs-toggle="tab" data-bs-target="#teamsTab"
                             type="button" role="tab">
-                        Maintenance Teams (<span th:text="${teams.size()}">0</span>)
+                        Maintenance Teams (<span th:text="${teams != null ? teams.size() : 0}">0</span>)
                     </button>
                 </li>
             </ul>
@@ -232,7 +232,7 @@
 
                 <!-- TAB 1: COMPLAINTS -->
                 <div class="tab-pane fade"
-                     th:classappend="${activeTab == 'complaints'} ? ' show active'"
+                     th:classappend="${activeTab == 'complaints' ? 'show active' : ''}"
                      id="complaintsTab" role="tabpanel">
 
                     <form th:action="@{/admin/dashboard}" method="get" class="row g-2 align-items-end mb-4 bg-light p-3 rounded-3 border">
@@ -250,7 +250,7 @@
                             <select id="filterCategory" name="category" class="form-select form-select-sm">
                                 <option value="">All Categories</option>
                                 <option th:each="cat : ${categories}" th:value="${cat}"
-                                        th:text="${categoryMetadataMap[cat].displayName}"
+                                        th:text="${categoryMetadataMap.get(cat.name()).displayName}"
                                         th:selected="${selectedCategory == cat}">Category</option>
                             </select>
                         </div>
@@ -300,14 +300,12 @@
                                     <div class="small text-muted">
                                         <span class="badge text-bg-light border me-1" th:text="${c.categoryDisplayName ?: c.category}">Category</span>
                                         <span th:text="${c.location}">Location</span>
-                                        <span th:if="${c.wardNo != null}" th:text="${' (' + c.wardNo + ')'}"></span>
+                                        <span th:if="${c.wardNo != null and !#strings.isEmpty(c.wardNo)}" th:text="${' (' + c.wardNo + ')'}"></span>
                                     </div>
                                 </td>
                                 <td>
                                     <span class="badge"
-                                          th:classappend="${c.status.name() == 'RESOLVED'} ? 'text-bg-success' :
-                                                          (${c.status.name() == 'IN_PROGRESS'} ? 'text-bg-primary' :
-                                                          (${c.status.name() == 'REOPENED'} ? 'text-bg-danger' : 'text-bg-warning text-dark'))"
+                                          th:classappend="${c.status != null and c.status.name() == 'RESOLVED' ? 'text-bg-success' : (c.status != null and c.status.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (c.status != null and c.status.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
                                           th:text="${c.status}">PENDING</span>
                                 </td>
                                 <td>
@@ -340,7 +338,7 @@
 
                 <!-- TAB 2: USERS -->
                 <div class="tab-pane fade"
-                     th:classappend="${activeTab == 'users'} ? ' show active'"
+                     th:classappend="${activeTab == 'users' ? 'show active' : ''}"
                      id="usersTab" role="tabpanel">
 
                     <div class="bg-light p-3 rounded-3 border mb-4">
@@ -395,20 +393,20 @@
                                 <td>
                                     <span th:each="r : ${u.roles}"
                                           class="badge me-1"
-                                          th:classappend="${r == 'ADMIN'} ? 'text-bg-dark' : (${r == 'SELLER'} ? 'text-bg-info text-dark' : 'text-bg-secondary')"
+                                          th:classappend="${r == 'ADMIN' ? 'text-bg-dark' : (r == 'SELLER' ? 'text-bg-info text-dark' : 'text-bg-secondary')}"
                                           th:text="${r}">ROLE</span>
                                 </td>
                                 <td>
                                     <span class="badge"
-                                          th:classappend="${u.active} ? 'text-bg-success' : 'text-bg-danger'"
-                                          th:text="${u.active} ? 'Active' : 'Blocked'">Active</span>
+                                          th:classappend="${u.active ? 'text-bg-success' : 'text-bg-danger'}"
+                                          th:text="${u.active ? 'Active' : 'Blocked'}">Active</span>
                                 </td>
                                 <td class="text-end">
                                     <form th:action="@{/admin/users/{id}/status(id=${u.id})}" method="post" class="d-inline">
                                         <input type="hidden" name="active" th:value="${!u.active}"/>
                                         <button type="submit" class="btn btn-sm"
-                                                th:classappend="${u.active} ? 'btn-outline-danger' : 'btn-outline-success'"
-                                                th:text="${u.active} ? 'Block' : 'Activate'">Block</button>
+                                                th:classappend="${u.active ? 'btn-outline-danger' : 'btn-outline-success'}"
+                                                th:text="${u.active ? 'Block' : 'Activate'}">Block</button>
                                     </form>
                                 </td>
                             </tr>
@@ -419,7 +417,7 @@
 
                 <!-- TAB 3: MAINTENANCE TEAMS -->
                 <div class="tab-pane fade"
-                     th:classappend="${activeTab == 'teams'} ? ' show active'"
+                     th:classappend="${activeTab == 'teams' ? 'show active' : ''}"
                      id="teamsTab" role="tabpanel">
 
                     <div class="bg-light p-3 rounded-3 border mb-4">
@@ -433,7 +431,7 @@
                                 <label for="teamCategory" class="form-label small fw-semibold mb-1">Category</label>
                                 <select id="teamCategory" name="category" class="form-select form-select-sm" required>
                                     <option th:each="cat : ${categories}" th:value="${cat}"
-                                            th:text="${categoryMetadataMap[cat].displayName}">Category</option>
+                                            th:text="${categoryMetadataMap.get(cat.name()).displayName}">Category</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
@@ -465,8 +463,8 @@
                                 <td>
                                     <div class="fw-bold" style="color: #0b2545;" th:text="${t.teamName}">Team Name</div>
                                     <span class="badge text-bg-light border text-dark" th:text="${t.categoryDisplayName ?: t.category}">Category</span>
-                                    <span class="badge ms-1" th:classappend="${t.active} ? 'text-bg-success' : 'text-bg-secondary'"
-                                          th:text="${t.active} ? 'Active' : 'Inactive'">Active</span>
+                                    <span class="badge ms-1" th:classappend="${t.active ? 'text-bg-success' : 'text-bg-secondary'}"
+                                          th:text="${t.active ? 'Active' : 'Inactive'}">Active</span>
                                 </td>
                                 <td class="small">
                                     <div th:text="${t.zone ?: 'No zone specified'}">Zone</div>
@@ -475,8 +473,14 @@
                                 <td>
                                     <div th:if="${t.members == null or t.members.isEmpty()}" class="small text-muted">No members assigned</div>
                                     <div class="d-flex flex-wrap gap-1" th:if="${t.members != null and !t.members.isEmpty()}">
-                                        <span th:each="m : ${t.members}" class="badge text-bg-light border text-dark"
-                                              th:text="${m.name + ' (' + m.email + ')'}">Staff</span>
+                                        <form th:each="m : ${t.members}"
+                                              th:action="@{/admin/teams/{teamId}/members/{userId}/remove(teamId=${t.id}, userId=${m.id})}"
+                                              method="post"
+                                              class="d-inline-flex align-items-center badge text-bg-light border text-dark gap-1 py-1 px-2 m-0">
+                                            <span th:text="${m.name + ' (' + m.email + ')'}">Staff</span>
+                                            <button type="submit" class="btn-close" style="font-size: 0.6rem;"
+                                                    title="Remove member" aria-label="Remove member"></button>
+                                        </form>
                                     </div>
                                 </td>
                                 <td>

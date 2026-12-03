@@ -134,14 +134,12 @@
                                   style="background-color: #0b2545;"
                                   th:text="${tracking.trackingNo}">NB-2026-00001</span>
                             <span class="badge px-3 py-2 text-white"
-                                  th:style="${tracking.badgeColor != null} ? 'background-color: ' + ${tracking.badgeColor} : 'background-color: #6c757d'"
+                                  th:style="${tracking.badgeColor != null ? 'background-color: ' + tracking.badgeColor : 'background-color: #6c757d'}"
                                   th:text="${tracking.categoryDisplayName != null ? tracking.categoryDisplayName : tracking.category}">
                                 Category
                             </span>
                             <span class="badge rounded-pill px-3 py-2"
-                                  th:classappend="${tracking.priority != null and tracking.priority.name() == 'CRITICAL'} ? 'text-bg-danger' :
-                                                   (${tracking.priority != null and tracking.priority.name() == 'HIGH'} ? 'text-bg-warning text-dark' :
-                                                   (${tracking.priority != null and tracking.priority.name() == 'MEDIUM'} ? 'text-bg-info text-dark' : 'text-bg-secondary'))"
+                                  th:classappend="${tracking.priority != null and tracking.priority.name() == 'CRITICAL' ? 'text-bg-danger' : (tracking.priority != null and tracking.priority.name() == 'HIGH' ? 'text-bg-warning text-dark' : (tracking.priority != null and tracking.priority.name() == 'MEDIUM' ? 'text-bg-info text-dark' : 'text-bg-secondary'))}"
                                   th:text="${'Priority: ' + tracking.priority}">Priority</span>
                         </div>
                         <h2 class="h4 fw-bold mb-1" style="color: #0b2545;" th:text="${tracking.title}">Complaint Title</h2>
@@ -150,9 +148,7 @@
                     <div class="text-lg-end">
                         <div class="small text-muted mb-1">Current Status</div>
                         <span class="badge fs-6 px-3 py-2"
-                              th:classappend="${tracking.status.name() == 'RESOLVED'} ? 'text-bg-success' :
-                                               (${tracking.status.name() == 'IN_PROGRESS'} ? 'text-bg-primary' :
-                                               (${tracking.status.name() == 'REOPENED'} ? 'text-bg-danger' : 'text-bg-warning text-dark'))"
+                              th:classappend="${tracking.status != null and tracking.status.name() == 'RESOLVED' ? 'text-bg-success' : (tracking.status != null and tracking.status.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (tracking.status != null and tracking.status.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
                               th:text="${tracking.status}">PENDING</span>
                         <div class="small text-muted mt-2" th:if="${tracking.slaHours != null}">
                             Target SLA: <strong th:text="${tracking.slaHours + ' hrs'}">24 hrs</strong>
@@ -166,7 +162,7 @@
                     <div class="col-md-4">
                         <div class="text-muted">Location &amp; Ward</div>
                         <div class="fw-semibold" th:text="${tracking.location}">Location</div>
-                        <div class="text-muted" th:if="${tracking.wardNo != null}" th:text="${'Ward: ' + tracking.wardNo}">Ward</div>
+                        <div class="text-muted" th:if="${tracking.wardNo != null and !#strings.isEmpty(tracking.wardNo)}" th:text="${'Ward: ' + tracking.wardNo}">Ward</div>
                     </div>
                     <div class="col-md-4">
                         <div class="text-muted">Assigned Maintenance Team</div>
@@ -205,7 +201,7 @@
                         <div class="stepper">
                             <div class="stepper-item">
                                 <span class="stepper-dot"
-                                      th:classappend="${tracking.status.name() == 'PENDING'} ? 'active' : 'done'">1</span>
+                                      th:classappend="${tracking.status != null and tracking.status.name() == 'PENDING' ? 'active' : 'done'}">1</span>
                                 <div class="fw-semibold" style="color: #0b2545;">PENDING — Submitted</div>
                                 <div class="small text-muted">
                                     Complaint registered with unique tracking ID and queued for dispatch.
@@ -214,7 +210,7 @@
 
                             <div class="stepper-item">
                                 <span class="stepper-dot"
-                                      th:classappend="${tracking.status.name() == 'IN_PROGRESS'} ? 'active' : (${wasInProgress} ? 'done' : '')">2</span>
+                                      th:classappend="${tracking.status != null and tracking.status.name() == 'IN_PROGRESS' ? 'active' : (wasInProgress ? 'done' : '')}">2</span>
                                 <div class="fw-semibold" style="color: #0b2545;">IN_PROGRESS — Field Inspection</div>
                                 <div class="small text-muted"
                                      th:text="${tracking.assignedTeamName != null ? 'Assigned to ' + tracking.assignedTeamName : 'Maintenance squad dispatched to site.'}">
@@ -224,7 +220,7 @@
 
                             <div class="stepper-item">
                                 <span class="stepper-dot"
-                                      th:classappend="${tracking.status.name() == 'RESOLVED'} ? 'done' : (${wasResolved} ? 'done' : '')">3</span>
+                                      th:classappend="${tracking.status != null and tracking.status.name() == 'RESOLVED' ? 'done' : (wasResolved ? 'done' : '')}">3</span>
                                 <div class="fw-semibold" style="color: #0b2545;">RESOLVED — Work Completed</div>
                                 <div class="small text-muted">
                                     Repair finished and completion evidence recorded.
@@ -261,9 +257,7 @@
                                         <span th:if="${entry.oldStatus != null}" class="badge text-bg-secondary me-1" th:text="${entry.oldStatus}">OLD</span>
                                         <span th:if="${entry.oldStatus != null}" class="text-muted small me-1">&rarr;</span>
                                         <span class="badge"
-                                              th:classappend="${entry.newStatus.name() == 'RESOLVED'} ? 'text-bg-success' :
-                                                               (${entry.newStatus.name() == 'IN_PROGRESS'} ? 'text-bg-primary' :
-                                                               (${entry.newStatus.name() == 'REOPENED'} ? 'text-bg-danger' : 'text-bg-warning text-dark'))"
+                                              th:classappend="${entry.newStatus != null and entry.newStatus.name() == 'RESOLVED' ? 'text-bg-success' : (entry.newStatus != null and entry.newStatus.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (entry.newStatus != null and entry.newStatus.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
                                               th:text="${entry.newStatus}">NEW</span>
                                     </div>
                                     <small class="text-muted"

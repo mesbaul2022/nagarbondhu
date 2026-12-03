@@ -54,9 +54,19 @@
             <div class="list-group list-group-flush">
                 <div th:each="n, iter : ${notifications}" th:if="${iter.index < 3}"
                      class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2 small">
-                    <span th:text="${n.message}">Notification message</span>
-                    <span class="text-muted text-nowrap"
-                          th:text="${n.createdAt != null ? #temporals.format(n.createdAt, 'dd MMM HH:mm') : ''}">Time</span>
+                    <div>
+                        <span th:if="${!n.read}" class="badge text-bg-danger me-1">New</span>
+                        <span th:text="${n.message}">Notification message</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-muted text-nowrap"
+                              th:text="${n.createdAt != null ? #temporals.format(n.createdAt, 'dd MMM HH:mm') : ''}">Time</span>
+                        <form th:if="${!n.read}"
+                              th:action="@{/maintenance/notifications/{id}/read(id=${n.id})}"
+                              method="post" class="m-0">
+                            <button type="submit" class="btn btn-sm btn-outline-primary py-0 px-2">Mark Read</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -83,15 +93,11 @@
                                    th:text="${c.trackingNo}">NB-2026-00001</a>
 
                                 <span class="badge"
-                                      th:classappend="${c.status.name() == 'RESOLVED'} ? 'text-bg-success' :
-                                                      (${c.status.name() == 'IN_PROGRESS'} ? 'text-bg-primary' :
-                                                      (${c.status.name() == 'REOPENED'} ? 'text-bg-danger' : 'text-bg-warning text-dark'))"
+                                      th:classappend="${c.status != null and c.status.name() == 'RESOLVED' ? 'text-bg-success' : (c.status != null and c.status.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (c.status != null and c.status.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
                                       th:text="${c.status}">PENDING</span>
 
                                 <span class="badge"
-                                      th:classappend="${c.priority.name() == 'CRITICAL'} ? 'text-bg-danger' :
-                                                      (${c.priority.name() == 'HIGH'} ? 'text-bg-warning text-dark' :
-                                                      (${c.priority.name() == 'MEDIUM'} ? 'text-bg-info text-dark' : 'text-bg-secondary'))"
+                                      th:classappend="${c.priority != null and c.priority.name() == 'CRITICAL' ? 'text-bg-danger' : (c.priority != null and c.priority.name() == 'HIGH' ? 'text-bg-warning text-dark' : (c.priority != null and c.priority.name() == 'MEDIUM' ? 'text-bg-info text-dark' : 'text-bg-secondary'))}"
                                       th:text="${'Priority: ' + c.priority}">MEDIUM</span>
 
                                 <span class="badge text-bg-light border text-dark"
@@ -123,11 +129,11 @@
                                 <div th:each="img : ${c.images}" class="text-center">
                                     <a th:href="@{${img.imageUrl}}" target="_blank" rel="noopener noreferrer">
                                         <img th:src="@{${img.imageUrl}}"
-                                             th:alt="${img.imageType.name() + ' photo'}"
+                                             th:alt="${(img.imageType != null ? img.imageType.name() : 'COMPLAINT') + ' photo'}"
                                              class="photo-thumb shadow-sm"/>
                                     </a>
                                     <div class="small text-muted mt-1" style="font-size: 0.72rem;"
-                                         th:text="${img.imageType.name()}">EVIDENCE</div>
+                                         th:text="${img.imageType != null ? img.imageType.name() : 'EVIDENCE'}">EVIDENCE</div>
                                 </div>
                             </div>
                         </div>
@@ -135,7 +141,7 @@
                         <!-- Action Forms -->
                         <div class="col-lg-5">
                             <!-- Case 1: PENDING or REOPENED -> Start Work (IN_PROGRESS) -->
-                            <div th:if="${c.status.name() == 'PENDING' or c.status.name() == 'REOPENED'}"
+                            <div th:if="${c.status != null and (c.status.name() == 'PENDING' or c.status.name() == 'REOPENED')}"
                                  class="bg-light p-3 rounded-3 border">
                                 <h6 class="fw-bold mb-2" style="color: #0b2545;">Start Maintenance Work</h6>
                                 <form th:action="@{/maintenance/complaints/{id}/status(id=${c.id})}" method="post">
@@ -153,7 +159,7 @@
                             </div>
 
                             <!-- Case 2: IN_PROGRESS -> Mark Resolved (RESOLVED + remarks + completion photo) -->
-                            <div th:if="${c.status.name() == 'IN_PROGRESS'}"
+                            <div th:if="${c.status != null and c.status.name() == 'IN_PROGRESS'}"
                                  class="bg-light p-3 rounded-3 border">
                                 <h6 class="fw-bold mb-2 text-success">Complete &amp; Mark Resolved</h6>
                                 <form th:action="@{/maintenance/complaints/{id}/status(id=${c.id})}"
@@ -179,7 +185,7 @@
                             </div>
 
                             <!-- Case 3: RESOLVED -->
-                            <div th:if="${c.status.name() == 'RESOLVED'}"
+                            <div th:if="${c.status != null and c.status.name() == 'RESOLVED'}"
                                  class="bg-success-subtle border border-success-subtle p-3 rounded-3">
                                 <h6 class="fw-bold text-success mb-1">Work Completed</h6>
                                 <p class="small text-muted mb-0">
