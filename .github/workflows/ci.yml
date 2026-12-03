@@ -1,0 +1,71 @@
+name: NagarBondhu CI
+
+on:
+  push:
+    branches: [ develop, main ]
+  pull_request:
+    branches: [ develop, main ]
+
+jobs:
+  unit-tests:
+    name: "Unit Tests (JUnit 5 + Mockito)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      - name: Run Unit Tests
+        run: ./mvnw -B test -Dtest="com.nagarbondhu.unit.**.*Test" -DfailIfNoTests=false
+
+  integration-tests:
+    name: "Integration Tests (MockMvc + PostgreSQL)"
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nagarbondhu_test
+          POSTGRES_USER: nagarbondhu_user
+          POSTGRES_PASSWORD: nagarbondhu_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nagarbondhu_user -d nagarbondhu_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      SPRING_PROFILES_ACTIVE: test
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/nagarbondhu_test
+      TEST_DB_USERNAME: nagarbondhu_user
+      TEST_DB_PASSWORD: nagarbondhu_pass
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      - name: Run Integration Tests
+        run: ./mvnw -B test -Dtest="com.nagarbondhu.integration.**.*Test" -DfailIfNoTests=false
