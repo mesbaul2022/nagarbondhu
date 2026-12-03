@@ -104,4 +104,18 @@ public class MaintenanceWebController {
         }
         return "redirect:/maintenance/dashboard";
     }
+
+    @PostMapping("/notifications/{id}/read")
+    public String markNotificationRead(
+            @PathVariable Long id,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        try {
+            notificationService.markAsRead(id, authentication.getName());
+            redirectAttributes.addFlashAttribute("success", "Notification marked as read.");
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/maintenance/dashboard";
+    }
 }

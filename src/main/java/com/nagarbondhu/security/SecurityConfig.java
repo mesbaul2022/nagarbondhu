@@ -110,7 +110,9 @@ public class SecurityConfig {
                                 "/",
                                 "/login",
                                 "/register",
+                                "/track",
                                 "/track/**",
+                                "/error",
                                 "/css/**",
                                 "/js/**",
                                 "/images/**",
@@ -122,8 +124,8 @@ public class SecurityConfig {
                                 "/actuator/prometheus"
                         ).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/maintenance/**").hasAnyRole("ADMIN", "SELLER")
-                        .requestMatchers("/resident/**").hasAnyRole("ADMIN", "BUYER")
+                        .requestMatchers("/maintenance/**").hasRole("SELLER")
+                        .requestMatchers("/resident/**").hasRole("BUYER")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form
