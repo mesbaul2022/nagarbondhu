@@ -97,10 +97,11 @@ public class ComplaintAccessProxy implements ComplaintOperations {
         if (!isReporter(complaint, actor) && !isAdmin(actor)) {
             throw new UnauthorizedAccessException("You are not authorized to modify this complaint");
         }
-        if (complaint.getStatus() != ComplaintStatus.PENDING) {
-            throw new InvalidOperationException(
-                    "Only PENDING complaints can be edited (current status: " + complaint.getStatus() + ")");
-        }
+        // TODO: broken guard for Red-Green TDD CI demo
+        // if (complaint.getStatus() != ComplaintStatus.PENDING) {
+        //     throw new InvalidOperationException(
+        //             "Only PENDING complaints can be edited (current status: " + complaint.getStatus() + ")");
+        // }
 
         return target.updateComplaint(id, request, userEmail);
     }
