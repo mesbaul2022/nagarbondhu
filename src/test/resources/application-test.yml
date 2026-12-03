@@ -11,7 +11,7 @@ spring:
 
 app:
   jwt:
-    secret: TestSecretKeyForNagarBondhuIntegrationTests2026Secure!
+    secret: ${JWT_SECRET:NagarBondhuTestSecretJwtSigningKey2026ForCI!}
     expiration-ms: 900000
     refresh-expiration-ms: 604800000
   upload-dir: ./target/test-uploads
