@@ -22,11 +22,61 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
+      - name: Prepare Maven wrapper
+        run: sed -i 's/\r$//' mvnw && chmod +x mvnw
 
       - name: Run Unit Tests
-        run: ./mvnw -B test -Dtest="com.nagarbondhu.unit.**.*Test" -DfailIfNoTests=false
+        run: ./mvnw -B test -Dtest="com.nagarbondhu.unit.**.*Test" -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Publish Unit Test Summary
+        if: always()
+        run: |
+          python3 - << 'EOF'
+          import glob
+          import os
+          import xml.etree.ElementTree as ET
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          reports_dir = "target/surefire-reports"
+          reports = sorted(glob.glob(os.path.join(reports_dir, "TEST-*.xml"))) if os.path.isdir(reports_dir) else []
+
+          lines = ["### Unit Tests (JUnit 5 + Mockito)\n"]
+          if not reports:
+              lines.append("No tests executed in this suite yet.\n")
+          else:
+              total = passed = failed = errors = skipped = 0
+              rows = []
+              for report in reports:
+                  tree = ET.parse(report)
+                  root = tree.getroot()
+                  for tc in root.findall("testcase"):
+                      total += 1
+                      suite = tc.attrib.get("classname", "").split(".")[-1]
+                      name = tc.attrib.get("name", "")
+                      elapsed = tc.attrib.get("time", "0")
+                      if tc.find("failure") is not None:
+                          failed += 1
+                          status = "FAIL"
+                      elif tc.find("error") is not None:
+                          errors += 1
+                          status = "ERROR"
+                      elif tc.find("skipped") is not None:
+                          skipped += 1
+                          status = "SKIP"
+                      else:
+                          passed += 1
+                          status = "PASS"
+                      rows.append(f"| {suite} | {name} | {status} | {elapsed}s |")
+
+              lines.append(f"Total: {total} | Passed: {passed} | Failed: {failed} | Errors: {errors} | Skipped: {skipped}\n\n")
+              lines.append("| Suite | Test | Status | Time |\n")
+              lines.append("| --- | --- | --- | --- |\n")
+              lines.extend(r + "\n" for r in rows)
+
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.writelines(lines)
+          EOF
 
   integration-tests:
     name: "Integration Tests (MockMvc + PostgreSQL)"
@@ -64,8 +114,58 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
+      - name: Prepare Maven wrapper
+        run: sed -i 's/\r$//' mvnw && chmod +x mvnw
 
       - name: Run Integration Tests
-        run: ./mvnw -B test -Dtest="com.nagarbondhu.integration.**.*Test" -DfailIfNoTests=false
+        run: ./mvnw -B test -Dtest="com.nagarbondhu.integration.**.*Test" -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Publish Integration Test Summary
+        if: always()
+        run: |
+          python3 - << 'EOF'
+          import glob
+          import os
+          import xml.etree.ElementTree as ET
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          reports_dir = "target/surefire-reports"
+          reports = sorted(glob.glob(os.path.join(reports_dir, "TEST-*.xml"))) if os.path.isdir(reports_dir) else []
+
+          lines = ["### Integration Tests (MockMvc + PostgreSQL)\n"]
+          if not reports:
+              lines.append("No tests executed in this suite yet.\n")
+          else:
+              total = passed = failed = errors = skipped = 0
+              rows = []
+              for report in reports:
+                  tree = ET.parse(report)
+                  root = tree.getroot()
+                  for tc in root.findall("testcase"):
+                      total += 1
+                      suite = tc.attrib.get("classname", "").split(".")[-1]
+                      name = tc.attrib.get("name", "")
+                      elapsed = tc.attrib.get("time", "0")
+                      if tc.find("failure") is not None:
+                          failed += 1
+                          status = "FAIL"
+                      elif tc.find("error") is not None:
+                          errors += 1
+                          status = "ERROR"
+                      elif tc.find("skipped") is not None:
+                          skipped += 1
+                          status = "SKIP"
+                      else:
+                          passed += 1
+                          status = "PASS"
+                      rows.append(f"| {suite} | {name} | {status} | {elapsed}s |")
+
+              lines.append(f"Total: {total} | Passed: {passed} | Failed: {failed} | Errors: {errors} | Skipped: {skipped}\n\n")
+              lines.append("| Suite | Test | Status | Time |\n")
+              lines.append("| --- | --- | --- | --- |\n")
+              lines.extend(r + "\n" for r in rows)
+
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.writelines(lines)
+          EOF
