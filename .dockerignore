@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+.env
+uploads/
+.idea/
+.vscode/
+.antigravity/
+*.iml
+*.log
+.DS_Store
+Thumbs.db

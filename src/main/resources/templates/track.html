@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Complaint — NagarBondhu</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .civic-banner {
+            background: linear-gradient(135deg, #0b2545 0%, #134e5e 65%, #0d9488 100%);
+        }
+        .stepper {
+            position: relative;
+            padding-left: 2.25rem;
+        }
+        .stepper::before {
+            content: "";
+            position: absolute;
+            top: 0.75rem;
+            bottom: 0.75rem;
+            left: 0.9rem;
+            width: 3px;
+            background-color: #dee2e6;
+        }
+        .stepper-item {
+            position: relative;
+            padding-bottom: 1.5rem;
+        }
+        .stepper-item:last-child {
+            padding-bottom: 0;
+        }
+        .stepper-dot {
+            position: absolute;
+            left: -2.25rem;
+            top: 0.15rem;
+            width: 1.9rem;
+            height: 1.9rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 0 2px #dee2e6;
+            background-color: #e9ecef;
+            color: #6c757d;
+        }
+        .stepper-dot.done {
+            background-color: #0d9488;
+            color: #ffffff;
+            box-shadow: 0 0 0 2px #0d9488;
+        }
+        .stepper-dot.active {
+            background-color: #0b2545;
+            color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.35);
+        }
+        .stepper-dot.reopened {
+            background-color: #d97706;
+            color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.35);
+        }
+        .evidence-img {
+            width: 100%;
+            height: 220px;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+<div th:replace="~{fragments/navbar :: alerts}"></div>
+
+<section class="civic-banner text-white py-4 shadow-sm">
+    <div class="container">
+        <div class="row align-items-center g-3">
+            <div class="col-lg-6">
+                <h1 class="h3 fw-bold mb-1">Public Complaint Tracking</h1>
+                <p class="text-white-50 small mb-0">
+                    Check live repair progress, assigned municipal team, audit history, and Before/After evidence photos.
+                </p>
+            </div>
+            <div class="col-lg-6">
+                <form th:action="@{/track}" method="get">
+                    <div class="input-group input-group-lg shadow-sm">
+                        <input type="text"
+                               class="form-control border-0"
+                               name="trackingNo"
+                               th:value="${searchedTrackingNo}"
+                               placeholder="Enter Tracking No (e.g., NB-2026-00001)"
+                               aria-label="Tracking Number"
+                               required>
+                        <button type="submit" class="btn btn-info text-dark fw-semibold px-4">Track</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<main class="container py-4 flex-grow-1">
+
+    <div th:if="${trackingError != null}" class="alert alert-warning border-0 shadow-sm rounded-3 p-3 mb-4" role="alert">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                <strong class="me-1">Tracking Lookup:</strong>
+                <span th:text="${trackingError}">No complaint found.</span>
+            </div>
+            <a th:href="@{/}" class="btn btn-sm btn-outline-dark">Back to Home</a>
+        </div>
+    </div>
+
+    <div th:if="${tracking == null and trackingError == null}" class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-5 text-center">
+            <h4 class="fw-bold mb-2" style="color: #0b2545;">Enter a Tracking Number Above</h4>
+            <p class="text-muted mb-0">
+                Use the tracking ID issued when your complaint was submitted (for example,
+                <code>NB-2026-00001</code>) to view live progress without signing in.
+            </p>
+        </div>
+    </div>
+
+    <div th:if="${tracking != null}" class="d-flex flex-column gap-4">
+
+        <!-- Header Summary Card -->
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="badge fs-6 px-3 py-2 text-white"
+                                  style="background-color: #0b2545;"
+                                  th:text="${tracking.trackingNo}">NB-2026-00001</span>
+                            <span class="badge px-3 py-2 text-white"
+                                  th:style="${tracking.badgeColor != null ? 'background-color: ' + tracking.badgeColor : 'background-color: #6c757d'}"
+                                  th:text="${tracking.categoryDisplayName != null ? tracking.categoryDisplayName : tracking.category}">
+                                Category
+                            </span>
+                            <span class="badge rounded-pill px-3 py-2"
+                                  th:classappend="${tracking.priority != null and tracking.priority.name() == 'CRITICAL' ? 'text-bg-danger' : (tracking.priority != null and tracking.priority.name() == 'HIGH' ? 'text-bg-warning text-dark' : (tracking.priority != null and tracking.priority.name() == 'MEDIUM' ? 'text-bg-info text-dark' : 'text-bg-secondary'))}"
+                                  th:text="${'Priority: ' + tracking.priority}">Priority</span>
+                        </div>
+                        <h2 class="h4 fw-bold mb-1" style="color: #0b2545;" th:text="${tracking.title}">Complaint Title</h2>
+                        <p class="text-muted mb-0" th:text="${tracking.description}">Complaint description</p>
+                    </div>
+                    <div class="text-lg-end">
+                        <div class="small text-muted mb-1">Current Status</div>
+                        <span class="badge fs-6 px-3 py-2"
+                              th:classappend="${tracking.status != null and tracking.status.name() == 'RESOLVED' ? 'text-bg-success' : (tracking.status != null and tracking.status.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (tracking.status != null and tracking.status.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
+                              th:text="${tracking.status}">PENDING</span>
+                        <div class="small text-muted mt-2" th:if="${tracking.slaHours != null}">
+                            Target SLA: <strong th:text="${tracking.slaHours + ' hrs'}">24 hrs</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="row g-3 small">
+                    <div class="col-md-4">
+                        <div class="text-muted">Location &amp; Ward</div>
+                        <div class="fw-semibold" th:text="${tracking.location}">Location</div>
+                        <div class="text-muted" th:if="${tracking.wardNo != null and !#strings.isEmpty(tracking.wardNo)}" th:text="${'Ward: ' + tracking.wardNo}">Ward</div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-muted">Assigned Maintenance Team</div>
+                        <div class="fw-semibold"
+                             th:text="${tracking.assignedTeamName != null ? tracking.assignedTeamName : 'Awaiting Team Dispatch'}">
+                            Team Name
+                        </div>
+                        <div class="text-muted" th:if="${tracking.assignedTeamZone != null}"
+                             th:text="${tracking.assignedTeamZone + (tracking.assignedTeamContactPhone != null ? ' • ' + tracking.assignedTeamContactPhone : '')}">
+                            Zone
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-muted">Timestamps</div>
+                        <div>
+                            Submitted:
+                            <strong th:text="${tracking.createdAt != null ? #temporals.format(tracking.createdAt, 'MMM dd, yyyy HH:mm') : '-'}">-</strong>
+                        </div>
+                        <div th:if="${tracking.resolvedAt != null}">
+                            Resolved:
+                            <strong class="text-success" th:text="${#temporals.format(tracking.resolvedAt, 'MMM dd, yyyy HH:mm')}">-</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stepper & Chronological History -->
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+                        <h5 class="fw-bold mb-0" style="color: #0b2545;">Resolution Progress</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="stepper">
+                            <div class="stepper-item">
+                                <span class="stepper-dot"
+                                      th:classappend="${tracking.status != null and tracking.status.name() == 'PENDING' ? 'active' : 'done'}">1</span>
+                                <div class="fw-semibold" style="color: #0b2545;">PENDING — Submitted</div>
+                                <div class="small text-muted">
+                                    Complaint registered with unique tracking ID and queued for dispatch.
+                                </div>
+                            </div>
+
+                            <div class="stepper-item">
+                                <span class="stepper-dot"
+                                      th:classappend="${tracking.status != null and tracking.status.name() == 'IN_PROGRESS' ? 'active' : (wasInProgress ? 'done' : '')}">2</span>
+                                <div class="fw-semibold" style="color: #0b2545;">IN_PROGRESS — Field Inspection</div>
+                                <div class="small text-muted"
+                                     th:text="${tracking.assignedTeamName != null ? 'Assigned to ' + tracking.assignedTeamName : 'Maintenance squad dispatched to site.'}">
+                                    Maintenance squad dispatched to site.
+                                </div>
+                            </div>
+
+                            <div class="stepper-item">
+                                <span class="stepper-dot"
+                                      th:classappend="${tracking.status != null and tracking.status.name() == 'RESOLVED' ? 'done' : (wasResolved ? 'done' : '')}">3</span>
+                                <div class="fw-semibold" style="color: #0b2545;">RESOLVED — Work Completed</div>
+                                <div class="small text-muted">
+                                    Repair finished and completion evidence recorded.
+                                </div>
+                            </div>
+
+                            <div class="stepper-item" th:if="${isReopened}">
+                                <span class="stepper-dot reopened">!</span>
+                                <div class="fw-semibold text-danger">REOPENED — Follow-Up Requested</div>
+                                <div class="small text-muted">
+                                    Resident reopened this ticket for additional municipal review.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0" style="color: #0b2545;">Chronological Audit Log</h5>
+                        <span class="badge text-bg-light text-dark border"
+                              th:text="${(tracking.history != null ? tracking.history.size() : 0) + ' event(s)'}">0 events</span>
+                    </div>
+                    <div class="card-body p-4">
+                        <div th:if="${tracking.history == null or tracking.history.isEmpty()}" class="text-muted small">
+                            No status transitions recorded yet.
+                        </div>
+                        <div class="list-group list-group-flush" th:if="${tracking.history != null and !tracking.history.isEmpty()}">
+                            <div class="list-group-item px-0 py-3" th:each="entry : ${tracking.history}">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                                    <div>
+                                        <span th:if="${entry.oldStatus != null}" class="badge text-bg-secondary me-1" th:text="${entry.oldStatus}">OLD</span>
+                                        <span th:if="${entry.oldStatus != null}" class="text-muted small me-1">&rarr;</span>
+                                        <span class="badge"
+                                              th:classappend="${entry.newStatus != null and entry.newStatus.name() == 'RESOLVED' ? 'text-bg-success' : (entry.newStatus != null and entry.newStatus.name() == 'IN_PROGRESS' ? 'text-bg-primary' : (entry.newStatus != null and entry.newStatus.name() == 'REOPENED' ? 'text-bg-danger' : 'text-bg-warning text-dark'))}"
+                                              th:text="${entry.newStatus}">NEW</span>
+                                    </div>
+                                    <small class="text-muted"
+                                           th:text="${entry.changedAt != null ? #temporals.format(entry.changedAt, 'MMM dd, yyyy HH:mm') : ''}">
+                                        Timestamp
+                                    </small>
+                                </div>
+                                <p class="mb-1 small" th:text="${entry.remarks != null ? entry.remarks : 'Status updated'}">Remarks</p>
+                                <small class="text-muted" th:if="${entry.updatedByName != null}">
+                                    Updated by: <span class="fw-semibold" th:text="${entry.updatedByName}">User</span>
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Before (Evidence) vs After (Completion) Photos -->
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+                <h5 class="fw-bold mb-0" style="color: #0b2545;">Before &amp; After Photographic Evidence</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="border rounded-3 p-3 h-100 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="badge text-bg-warning text-dark px-3 py-2">Before (Resident Evidence)</span>
+                                <small class="text-muted" th:text="${evidenceImages.size() + ' photo(s)'}">0 photo(s)</small>
+                            </div>
+                            <div th:if="${evidenceImages.isEmpty()}" class="text-muted small py-4 text-center">
+                                No evidence photos uploaded by the reporter.
+                            </div>
+                            <div class="row g-2" th:if="${!evidenceImages.isEmpty()}">
+                                <div class="col-12" th:each="img : ${evidenceImages}">
+                                    <a th:href="@{${img.imageUrl}}" target="_blank" rel="noopener noreferrer">
+                                        <img th:src="@{${img.imageUrl}}" alt="Before Evidence Photo"
+                                             class="evidence-img rounded-3 border shadow-sm">
+                                    </a>
+                                    <div class="small text-muted mt-1" th:if="${img.uploadedAt != null}"
+                                         th:text="${'Uploaded: ' + #temporals.format(img.uploadedAt, 'MMM dd, yyyy HH:mm')}"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="border rounded-3 p-3 h-100 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="badge text-bg-success px-3 py-2">After (Maintenance Completion)</span>
+                                <small class="text-muted" th:text="${completionImages.size() + ' photo(s)'}">0 photo(s)</small>
+                            </div>
+                            <div th:if="${completionImages.isEmpty()}" class="text-muted small py-4 text-center">
+                                Completion photo will appear once field repair is completed.
+                            </div>
+                            <div class="row g-2" th:if="${!completionImages.isEmpty()}">
+                                <div class="col-12" th:each="img : ${completionImages}">
+                                    <a th:href="@{${img.imageUrl}}" target="_blank" rel="noopener noreferrer">
+                                        <img th:src="@{${img.imageUrl}}" alt="After Completion Photo"
+                                             class="evidence-img rounded-3 border shadow-sm">
+                                    </a>
+                                    <div class="small text-muted mt-1" th:if="${img.uploadedAt != null}"
+                                         th:text="${'Uploaded: ' + #temporals.format(img.uploadedAt, 'MMM dd, yyyy HH:mm')}"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
