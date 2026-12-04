@@ -1,6 +1,5 @@
 package com.nagarbondhu.service;
 
-import com.nagarbondhu.dto.request.StatusUpdateRequest;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.entity.Complaint;
 import com.nagarbondhu.entity.ComplaintHistory;
@@ -56,14 +55,20 @@ public class MaintenanceService {
     }
 
     @Transactional
-    public ComplaintResponse updateComplaintStatus(Long complaintId, StatusUpdateRequest request, String sellerEmail) {
+    public ComplaintResponse updateComplaintStatus(
+            Long complaintId,
+            ComplaintStatus newStatus,
+            String rawRemarks,
+            String sellerEmail) {
+        if (newStatus == null) {
+            throw new IllegalArgumentException("Target status is required");
+        }
         Complaint complaint = findComplaintById(complaintId);
         User seller = findUserByEmail(sellerEmail);
 
         verifyAssignedTeamMembership(complaint, seller);
 
         ComplaintStatus oldStatus = complaint.getStatus();
-        ComplaintStatus newStatus = request.getStatus();
         validateStatusTransition(oldStatus, newStatus);
 
         complaint.setStatus(newStatus);
@@ -75,8 +80,8 @@ public class MaintenanceService {
 
         Complaint savedComplaint = complaintRepository.save(complaint);
 
-        String remarks = request.getRemarks() != null && !request.getRemarks().isBlank()
-                ? request.getRemarks().trim()
+        String remarks = rawRemarks != null && !rawRemarks.isBlank()
+                ? rawRemarks.trim()
                 : "Status updated from " + oldStatus + " to " + newStatus + " by maintenance staff";
 
         ComplaintHistory history = ComplaintHistory.builder()

@@ -1,6 +1,5 @@
 package com.nagarbondhu.controller;
 
-import com.nagarbondhu.dto.request.StatusUpdateRequest;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.dto.response.NotificationListResponse;
 import com.nagarbondhu.entity.enums.ComplaintStatus;
@@ -71,10 +70,8 @@ public class MaintenanceWebController {
         try {
             ComplaintResponse updated = maintenanceService.updateComplaintStatus(
                     id,
-                    StatusUpdateRequest.builder()
-                            .status(status)
-                            .remarks(remarks)
-                            .build(),
+                    status,
+                    remarks,
                     sellerEmail);
 
             if (completionImage != null && !completionImage.isEmpty()) {
