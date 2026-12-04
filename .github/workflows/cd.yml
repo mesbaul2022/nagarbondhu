@@ -1,0 +1,92 @@
+name: "NagarBondhu CD — Test & Deploy"
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify-all-tests:
+    name: "Verify All Unit & Integration Tests"
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nagarbondhu_test
+          POSTGRES_USER: nagarbondhu_user
+          POSTGRES_PASSWORD: nagarbondhu_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nagarbondhu_user -d nagarbondhu_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      SPRING_PROFILES_ACTIVE: test
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/nagarbondhu_test
+      TEST_DB_USERNAME: nagarbondhu_user
+      TEST_DB_PASSWORD: nagarbondhu_pass
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Prepare Maven wrapper
+        run: sed -i 's/\r$//' mvnw && chmod +x mvnw
+
+      - name: Run Full Test Suite
+        run: ./mvnw -B clean test
+
+  deploy-production:
+    name: "Deploy to Production"
+    needs: verify-all-tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Render deployment (Primary)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Render deployment triggered successfully."
+            echo "RENDER_STATUS=Triggered" >> "$GITHUB_ENV"
+          else
+            echo "Notice: RENDER_DEPLOY_HOOK_URL secret is not configured yet. Skipping Render trigger."
+            echo "RENDER_STATUS=Skipped (secret not configured)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Trigger Koyeb deployment (Optional Secondary)
+        env:
+          KOYEB_DEPLOY_HOOK_URL: ${{ secrets.KOYEB_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$KOYEB_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$KOYEB_DEPLOY_HOOK_URL"
+            echo "Koyeb deployment triggered successfully."
+            echo "KOYEB_STATUS=Triggered" >> "$GITHUB_ENV"
+          else
+            echo "Notice: KOYEB_DEPLOY_HOOK_URL secret is not configured. Skipping Koyeb trigger."
+            echo "KOYEB_STATUS=Skipped (secret not configured)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish Deployment Summary
+        if: always()
+        run: |
+          {
+            echo "### NagarBondhu Production CD Summary"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo "- **Tests Gate (\`verify-all-tests\`):** Passed"
+            echo "- **Render (Primary):** ${RENDER_STATUS:-Not run}"
+            echo "- **Koyeb (Secondary):** ${KOYEB_STATUS:-Not run}"
+          } >> "$GITHUB_STEP_SUMMARY"
