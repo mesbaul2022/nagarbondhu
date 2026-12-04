@@ -1,5 +1,6 @@
 package com.nagarbondhu.unit;
 
+import com.nagarbondhu.config.ComplaintMetricsRecorder;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.entity.Complaint;
 import com.nagarbondhu.entity.ComplaintHistory;
@@ -58,6 +59,9 @@ class MaintenanceServiceTest {
 
     @Mock
     private NotificationDispatcher notificationDispatcher;
+
+    @Mock
+    private ComplaintMetricsRecorder metricsRecorder;
 
     @InjectMocks
     private MaintenanceService maintenanceService;

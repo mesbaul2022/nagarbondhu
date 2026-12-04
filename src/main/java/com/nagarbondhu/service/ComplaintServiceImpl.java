@@ -1,5 +1,6 @@
 package com.nagarbondhu.service;
 
+import com.nagarbondhu.config.ComplaintMetricsRecorder;
 import com.nagarbondhu.dto.request.CreateComplaintRequest;
 import com.nagarbondhu.dto.request.ReopenRequest;
 import com.nagarbondhu.dto.request.UpdateComplaintRequest;
@@ -78,6 +79,7 @@ public class ComplaintServiceImpl implements ComplaintOperations {
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
     private final ComplaintFactory complaintFactory;
+    private final ComplaintMetricsRecorder metricsRecorder;
 
     @Value("${app.upload-dir:./uploads}")
     private String uploadDir = "./uploads";
@@ -103,6 +105,7 @@ public class ComplaintServiceImpl implements ComplaintOperations {
         }
 
         log.info("Created complaint {} for reporter {}", savedComplaint.getTrackingNo(), reporter.getEmail());
+        metricsRecorder.recordComplaintCreated(savedComplaint.getCategory());
         return toResponse(savedComplaint);
     }
 

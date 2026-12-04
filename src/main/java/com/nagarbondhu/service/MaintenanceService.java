@@ -1,5 +1,6 @@
 package com.nagarbondhu.service;
 
+import com.nagarbondhu.config.ComplaintMetricsRecorder;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.entity.Complaint;
 import com.nagarbondhu.entity.ComplaintHistory;
@@ -38,6 +39,7 @@ public class MaintenanceService {
     private final UserRepository userRepository;
     private final ComplaintServiceImpl complaintService;
     private final NotificationDispatcher notificationDispatcher;
+    private final ComplaintMetricsRecorder metricsRecorder;
 
     @Transactional(readOnly = true)
     public List<ComplaintResponse> getAssignedComplaints(String sellerEmail) {
@@ -103,6 +105,13 @@ public class MaintenanceService {
                 "Complaint " + savedComplaint.getTrackingNo()
                         + " status updated from " + oldStatus + " to " + newStatus + "."
         );
+
+        if (newStatus == ComplaintStatus.RESOLVED) {
+            String teamName = savedComplaint.getAssignedTeam() != null
+                    ? savedComplaint.getAssignedTeam().getTeamName()
+                    : "UNASSIGNED";
+            metricsRecorder.recordComplaintResolved(teamName);
+        }
 
         log.info("Maintenance user {} updated complaint {} status from {} to {}",
                 seller.getEmail(), savedComplaint.getTrackingNo(), oldStatus, newStatus);
