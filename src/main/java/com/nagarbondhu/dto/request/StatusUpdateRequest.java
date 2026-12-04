@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class StatusUpdateRequest {
 
     @NotNull(message = "Status is required")
-    private ComplaintStatus targetStatus;
+    private ComplaintStatus status;
 
     @Size(max = 500, message = "Remarks must not exceed 500 characters")
     private String remarks;

@@ -43,7 +43,7 @@ public class MaintenanceController {
             Authentication authentication) {
         return ResponseEntity.ok(maintenanceService.updateComplaintStatus(
                 id,
-                request.getTargetStatus(),
+                request.getStatus(),
                 request.getRemarks(),
                 authentication.getName()));
     }
