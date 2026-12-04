@@ -41,7 +41,11 @@ public class MaintenanceController {
             @PathVariable Long id,
             @Valid @RequestBody StatusUpdateRequest request,
             Authentication authentication) {
-        return ResponseEntity.ok(maintenanceService.updateComplaintStatus(id, request, authentication.getName()));
+        return ResponseEntity.ok(maintenanceService.updateComplaintStatus(
+                id,
+                request.getStatus(),
+                request.getRemarks(),
+                authentication.getName()));
     }
 
     @PostMapping(value = "/complaints/{id}/completion-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -1,6 +1,5 @@
 package com.nagarbondhu.unit;
 
-import com.nagarbondhu.dto.request.StatusUpdateRequest;
 import com.nagarbondhu.dto.response.ComplaintResponse;
 import com.nagarbondhu.entity.Complaint;
 import com.nagarbondhu.entity.ComplaintHistory;
@@ -107,10 +106,8 @@ class MaintenanceServiceTest {
 
         ComplaintResponse inProgressRes = maintenanceService.updateComplaintStatus(
                 10L,
-                StatusUpdateRequest.builder()
-                        .status(ComplaintStatus.IN_PROGRESS)
-                        .remarks("Crew started clearing drain")
-                        .build(),
+                ComplaintStatus.IN_PROGRESS,
+                "Crew started clearing drain",
                 "drainage.staff@nagarbondhu.gov.bd");
 
         assertEquals(ComplaintStatus.IN_PROGRESS, inProgressRes.getStatus());
@@ -118,10 +115,8 @@ class MaintenanceServiceTest {
 
         ComplaintResponse resolvedRes = maintenanceService.updateComplaintStatus(
                 10L,
-                StatusUpdateRequest.builder()
-                        .status(ComplaintStatus.RESOLVED)
-                        .remarks("Drain cleared completely")
-                        .build(),
+                ComplaintStatus.RESOLVED,
+                "Drain cleared completely",
                 "drainage.staff@nagarbondhu.gov.bd");
 
         assertEquals(ComplaintStatus.RESOLVED, resolvedRes.getStatus());
@@ -161,14 +156,13 @@ class MaintenanceServiceTest {
         when(complaintRepository.findById(10L)).thenReturn(Optional.of(complaint));
         when(userRepository.findByEmail("road.staff@nagarbondhu.gov.bd")).thenReturn(Optional.of(unassignedSeller));
 
-        StatusUpdateRequest request = StatusUpdateRequest.builder()
-                .status(ComplaintStatus.IN_PROGRESS)
-                .remarks("Unauthorized attempt")
-                .build();
-
         assertThrows(
                 UnauthorizedAccessException.class,
-                () -> maintenanceService.updateComplaintStatus(10L, request, "road.staff@nagarbondhu.gov.bd")
+                () -> maintenanceService.updateComplaintStatus(
+                        10L,
+                        ComplaintStatus.IN_PROGRESS,
+                        "Unauthorized attempt",
+                        "road.staff@nagarbondhu.gov.bd")
         );
 
         verify(complaintRepository, never()).save(any());
