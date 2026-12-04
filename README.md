@@ -19,8 +19,8 @@
 
 | Environment | Provider | Status | Live URL |
 | --- | --- | --- | --- |
-| **Primary Production** | Render + Managed PostgreSQL | Pending Phase 10C | `https://nagarbondhu-primary.onrender.com` *(placeholder)* |
-| **Secondary Mirror** | Koyeb + Neon PostgreSQL | Pending Phase 10C | `https://nagarbondhu-secondary.koyeb.app` *(placeholder)* |
+| **Primary Deployment (Render)** | Render + Managed PostgreSQL | Active via `cd.yml` hook | `<PASTE_YOUR_RENDER_URL_HERE>` |
+| **Secondary Deployment (Koyeb + Neon PostgreSQL)** | Koyeb + Neon Serverless PostgreSQL | Active via `cd.yml` / Git push | `<PASTE_YOUR_KOYEB_URL_HERE>` |
 | **API Documentation** | Springdoc OpenAPI / Swagger UI | Active locally & in cloud | `/swagger-ui.html` |
 | **Public Tracking Portal** | Thymeleaf Server-Side View | Active without login | `/track` |
 
@@ -425,8 +425,90 @@ Ensure PostgreSQL 16 has `nagarbondhu_db` and `nagarbondhu_test` databases owned
 
 ## Monitoring & Observability
 
-*(To be completed in Phase 10C with Actuator/Prometheus PromQL metrics, `ComplaintMetricsRecorder` counter details, and Grafana dashboard documentation.)*
+NagarBondhu ships with production-ready observability backed by **Spring Boot Actuator**, **Micrometer Prometheus**, and an **auto-provisioned Grafana dashboard**.
+
+### 1. Spring Boot Actuator Endpoints
+
+Configured in [application.yml](src/main/resources/application.yml) (`management.endpoints.web.exposure.include: health,info,metrics,prometheus`, `show-details: always`, and `percentiles-histogram.http.server.requests: true`) and permitted publicly in [SecurityConfig.java](src/main/java/com/nagarbondhu/security/SecurityConfig.java):
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `GET /actuator/health` | Public | Liveness/readiness probe with PostgreSQL `db`, `diskSpace`, `ping`, and `ssl` component details (`200 OK` / `UP`). |
+| `GET /actuator/metrics` | Authenticated | JSON index of all JVM, Tomcat, HikariCP, HTTP, and custom Micrometer metric names. |
+| `GET /actuator/prometheus` | Public | OpenMetrics / Prometheus text exposition format scraped by Prometheus every `10s`. |
+
+### 2. Custom Micrometer Business Metrics & Prometheus Scraping
+
+- **Business Metric Recorder:** [ComplaintMetricsRecorder.java](src/main/java/com/nagarbondhu/config/ComplaintMetricsRecorder.java) registers two counters via `MeterRegistry`:
+  - `nagarbondhu_complaints_created_total` (tagged with `category`, incremented inside `ComplaintServiceImpl.createComplaint`)
+  - `nagarbondhu_complaints_resolved_total` (tagged with `team`, incremented inside `MaintenanceService.updateComplaintStatus` when transitioning to `RESOLVED`)
+- **Prometheus Scrape Architecture:** [monitoring/prometheus/prometheus.yml](monitoring/prometheus/prometheus.yml) configures `scrape_interval: 10s` with job `nagarbondhu-app` targeting `app:8080` at `/actuator/prometheus` over the shared `nagarbondhu-net` Docker bridge network. The Prometheus UI and targets API are exposed on **port `9090`** (`http://localhost:9090` and `http://localhost:9090/api/v1/targets`).
+
+### 3. Auto-Provisioned Grafana Dashboard (`http://localhost:3000`)
+
+When running `docker compose up --build -d`, Grafana boots on **`http://localhost:3000`** with zero manual import steps:
+
+1. **Datasource Provisioning:** [datasource.yml](monitoring/grafana/provisioning/datasources/datasource.yml) registers Prometheus (`http://prometheus:9090`) with `uid: prometheus` and `isDefault: true`.
+2. **Dashboard Provider:** [dashboard.yml](monitoring/grafana/provisioning/dashboards/dashboard.yml) watches `/etc/grafana/provisioning/dashboards`.
+3. **Pre-Built Dashboard:** [nagarbondhu-dashboard.json](monitoring/grafana/provisioning/dashboards/nagarbondhu-dashboard.json) loads **"NagarBondhu — System & Municipal Operations Dashboard"** (`uid: nagarbondhu-ops`), refreshing every `10s`. Sign in using `GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD` from `.env`.
+
+#### Dashboard PromQL Panels (6 Panels)
+
+| # | Panel Title | PromQL Expression | Metric Source |
+| --- | --- | --- | --- |
+| 1 | **HTTP Request Rate (req/s)** | `sum(rate(http_server_requests_seconds_count[1m]))` | Spring MVC / Actuator HTTP timer |
+| 2 | **HTTP P95 Response Latency (s)** | `histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le))` | Actuator percentile histogram (`http.server.requests`) |
+| 3 | **JVM Heap Memory Used (MB)** | `sum(jvm_memory_used_bytes{area="heap"}) / 1024 / 1024` | Micrometer JVM memory binder |
+| 4 | **HikariCP Active DB Connections** | `hikaricp_connections_active` | HikariCP connection pool metrics |
+| 5 | **Complaints Created by Category** | `sum by (category) (nagarbondhu_complaints_created_total)` *(dashboard uses `nagarbondhu_complaints_created_total or nagarbondhu_complaints_total` for Spring Boot 3.4 Prometheus Client 1.x naming compatibility)* | `ComplaintMetricsRecorder.recordComplaintCreated` |
+| 6 | **Complaints Resolved by Team** | `sum by (team) (nagarbondhu_complaints_resolved_total)` | `ComplaintMetricsRecorder.recordComplaintResolved` |
+
+---
 
 ## Dual Cloud Deployment
 
-*(To be completed in Phase 10C with Render primary and Koyeb + Neon PostgreSQL secondary deployment guides and verified live URLs.)*
+NagarBondhu runs identically across both cloud providers using the multi-stage [Dockerfile](Dockerfile) (`eclipse-temurin:21-jre-alpine`, non-root user `nagarbondhu`, `PORT=8080`) with zero hardcoded secrets.
+
+### 1. Environment Variables Matrix
+
+| Variable | Render (Primary) | Koyeb + Neon (Secondary) | Notes |
+| --- | --- | --- | --- |
+| `PORT` | `8080` *(or Render injected `$PORT`)* | `8080` | Matched by `server.port: ${PORT:8081}` in [application.yml](src/main/resources/application.yml) |
+| `DB_URL` | `jdbc:postgresql://<render-db-host>:5432/<db_name>` | `jdbc:postgresql://<neon-endpoint-host>/<db_name>?sslmode=require` | Neon **requires** `?sslmode=require` on the JDBC URL |
+| `DB_USERNAME` | Render Managed PostgreSQL user | Neon role/user | Read from environment variable |
+| `DB_PASSWORD` | Render Managed PostgreSQL password | Neon password | Stored as platform secret |
+| `JWT_SECRET` | 32+ char HS256 secret | 32+ char HS256 secret | Never commit real secrets to Git |
+| `JWT_EXPIRATION_MS` | `900000` | `900000` | 15-minute access token TTL |
+| `JWT_REFRESH_EXPIRATION_MS` | `604800000` | `604800000` | 7-day SHA-256 refresh token TTL |
+| `APP_UPLOAD_DIR` | `/app/uploads` | `/app/uploads` | Matches writable `/app/uploads` directory in [Dockerfile](Dockerfile) |
+
+### 2. Primary Deployment — Render + Managed PostgreSQL
+
+1. **Create Managed PostgreSQL on Render:** Provision a PostgreSQL 16 instance in Render and copy its internal/external host, database name, username, and password to construct `jdbc:postgresql://<render-db-host>:5432/<db_name>`.
+2. **Create Docker Web Service on Render:**
+   - Connect the GitHub repository (`main` branch) and choose **Runtime: Docker** (uses root [Dockerfile](Dockerfile)).
+   - Disable auto-deploy if relying strictly on CI-gated deployments via GitHub Actions.
+   - Add all environment variables from the matrix above under **Environment → Environment Variables**.
+3. **Configure Healthcheck:** Set **Health Check Path** to `/actuator/health` (returns HTTP `200 OK` with `{"status":"UP"}`).
+4. **Wire GitHub Actions Deploy Hook:** Copy the service's **Deploy Hook URL** from Render Settings and store it in GitHub Repository Secrets as `RENDER_DEPLOY_HOOK_URL`.
+
+### 3. Secondary Deployment — Koyeb + Neon PostgreSQL
+
+1. **Create Neon Serverless PostgreSQL Database:**
+   - Provision a PostgreSQL 16 project in Neon and copy the connection parameters.
+   - Format the JDBC URL **with TLS enforced**:
+     ```text
+     jdbc:postgresql://<neon-host>.aws.neon.tech/nagarbondhu_db?sslmode=require
+     ```
+2. **Create Koyeb Docker Service:**
+   - Connect the GitHub repository (`main` branch) and select **Builder: Dockerfile** (`Dockerfile` at repo root, exposed port `8080`).
+   - Configure all variables from the Environment Variables Matrix (using the `?sslmode=require` Neon `DB_URL`).
+3. **Configure Healthcheck:** Set Koyeb's HTTP health check on port `8080` to **`GET /actuator/health`** (matching the container `HEALTHCHECK` inside [Dockerfile](Dockerfile)).
+4. **Optional Automated Hook:** Add Koyeb's webhook URL to GitHub Repository Secrets as `KOYEB_DEPLOY_HOOK_URL` to trigger secondary redeploys alongside Render.
+
+### 4. CI-Gated Deployment Pipeline (`cd.yml`)
+
+Deployments to production are strictly gated in [.github/workflows/cd.yml](.github/workflows/cd.yml):
+1. Triggered on `push` to `main` (or manual `workflow_dispatch`).
+2. Job **`verify-all-tests`** spins up a `postgres:16-alpine` service container (`nagarbondhu_test`) and executes `./mvnw -B clean test` (all **22 unit tests** + **12 integration tests** + sanity check).
+3. Job **`deploy-production`** declares `needs: verify-all-tests`, so `curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"` (and optional `KOYEB_DEPLOY_HOOK_URL`) **only executes if every test passes**. Any test failure blocks cloud deployment automatically.
