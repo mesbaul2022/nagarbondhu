@@ -64,6 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     if (tokenRoles != null && !tokenRoles.isEmpty()) {
                         authorities = tokenRoles.stream()
+                                .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
                                 .map(SimpleGrantedAuthority::new)
                                 .collect(Collectors.toList());
                     } else {
