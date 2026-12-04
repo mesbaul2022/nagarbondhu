@@ -35,7 +35,7 @@ public class JwtService {
 
     public String generateToken(User user) {
         List<String> roleNames = user.getRoles().stream()
-                .map(r -> "ROLE_" + r.getName().name())
+                .map(r -> r.getName().name())
                 .collect(Collectors.toList());
 
         long now = System.currentTimeMillis();

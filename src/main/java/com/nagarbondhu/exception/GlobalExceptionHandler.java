@@ -6,8 +6,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -39,7 +41,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             UnauthorizedAccessException.class,
             AccessDeniedException.class,
-            DisabledException.class
+            DisabledException.class,
+            LockedException.class,
+            AccountStatusException.class
     })
     public ResponseEntity<ApiErrorResponse> handleForbidden(
             RuntimeException ex, HttpServletRequest request) {
