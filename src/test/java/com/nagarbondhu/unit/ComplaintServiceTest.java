@@ -1,5 +1,6 @@
 package com.nagarbondhu.unit;
 
+import com.nagarbondhu.config.ComplaintMetricsRecorder;
 import com.nagarbondhu.dto.request.CreateComplaintRequest;
 import com.nagarbondhu.dto.request.ReopenRequest;
 import com.nagarbondhu.dto.request.UpdateComplaintRequest;
@@ -67,6 +68,9 @@ class ComplaintServiceTest {
 
     @Mock
     private ComplaintFactory complaintFactory;
+
+    @Mock
+    private ComplaintMetricsRecorder metricsRecorder;
 
     @InjectMocks
     private ComplaintServiceImpl complaintService;
