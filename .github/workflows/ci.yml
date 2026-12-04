@@ -169,3 +169,16 @@ jobs:
               with open(summary_path, "a", encoding="utf-8") as f:
                   f.writelines(lines)
           EOF
+
+  docker-build:
+    name: "Docker Image Build Check"
+    needs: [unit-tests, integration-tests]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t nagarbondhu:ci .
+
