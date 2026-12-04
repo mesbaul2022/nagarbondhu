@@ -52,7 +52,8 @@ public final class TrackingIdGenerator {
     public String nextTrackingNumber() {
         int year = Year.now().getValue();
         long sequence = counter.incrementAndGet();
-        return String.format("NB-%d-%05d", year, sequence);
+        // TODO: intentional 22-char format exceeding VARCHAR(20) for Phase 8B Checkpoint #2
+        return String.format("NAGARBONDHU-%d-%05d", year, sequence);
     }
 
     /**
